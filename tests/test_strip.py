@@ -4,7 +4,9 @@
 설정 파일은 tmp_path로 바꿔서, 개발 PC의 실제 config.json을 건드리지 않는다."""
 
 import json
+import sys
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
 
@@ -225,6 +227,64 @@ def test_update_strip_pushes_state_to_open_window(monkeypatch, strip_window):
     webui.update_strip(state, on_click=lambda: None, on_close=lambda: None)
 
     assert strip_window.scripts == [f"window.__pushStrip && window.__pushStrip({json.dumps(state)})"]
+
+
+class _FakeUser32:
+    """띠 창의 확장 스타일을 돌려주고 SetWindowPos 호출을 기록한다(macOS CI에도 windll이 없으므로 통째로 바꾼다)."""
+
+    def __init__(self, ex_style):
+        self.ex_style = ex_style
+        self.set_window_pos = []
+
+    def GetWindowLongW(self, hwnd, index):
+        assert index == webui._GWL_EXSTYLE
+        return self.ex_style
+
+    def SetWindowPos(self, *args):
+        self.set_window_pos.append(args)
+
+
+@pytest.mark.parametrize("topmost, restored", [(False, True), (True, False)])
+def test_update_strip_restores_topmost_only_when_lost(monkeypatch, strip_window, topmost, restored):
+    # 2026-12-13에 띠의 '항상 위'가 꺼져 다른 창 뒤로 숨은 적이 있다. 갱신마다 꺼져 있으면 다시 걸고,
+    # 켜져 있으면 건드리지 않는다(매번 걸면 겹친 사용량 팝업 위로 띠가 튀어 올라온다).
+    monkeypatch.setattr(webui, "_IS_WINDOWS", True)
+    strip_window.native = SimpleNamespace(Handle=SimpleNamespace(ToInt32=lambda: 4321))
+    user32 = _FakeUser32(0x8010080 | (webui._WS_EX_TOPMOST if topmost else 0))
+    monkeypatch.setattr(webui, "ctypes", SimpleNamespace(windll=SimpleNamespace(user32=user32)))
+
+    webui.update_strip({"state": "usage"}, on_click=lambda: None, on_close=lambda: None)
+
+    expected = [(4321, webui._HWND_TOPMOST, 0, 0, 0, 0, webui._SWP_RESTORE_TOPMOST)] if restored else []
+    assert user32.set_window_pos == expected
+    # 순서만 바꾸고 위치·크기·포커스는 그대로 둬야 한다(NOSIZE 0x1, NOMOVE 0x2, NOACTIVATE 0x10).
+    assert webui._SWP_RESTORE_TOPMOST & 0x13 == 0x13
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="실제 Win32 창으로 확인한다")
+def test_restore_strip_topmost_on_real_window():
+    # 상수·플래그 값이 실제 Windows에서 '항상 위'를 되살리는지, 빈 tkinter 창으로 확인한다.
+    import ctypes
+    import tkinter as tk
+
+    user32 = ctypes.windll.user32
+    root = tk.Tk()
+    try:
+        root.geometry("80x30+0+0")
+        root.attributes("-topmost", True)
+        root.update()
+        hwnd = user32.GetParent(root.winfo_id()) or root.winfo_id()
+        user32.SetWindowPos(hwnd, ctypes.c_void_p(-2), 0, 0, 0, 0, 0x0013)  # HWND_NOTOPMOST: 다른 프로그램이 끈 상황
+        assert not user32.GetWindowLongW(hwnd, webui._GWL_EXSTYLE) & webui._WS_EX_TOPMOST
+
+        webui._restore_strip_topmost(SimpleNamespace(native=SimpleNamespace(Handle=SimpleNamespace(ToInt32=lambda: hwnd))))
+        for _ in range(20):  # ASYNCWINDOWPOS라 창 스레드가 메시지를 처리해야 반영된다
+            root.update()
+            if user32.GetWindowLongW(hwnd, webui._GWL_EXSTYLE) & webui._WS_EX_TOPMOST:
+                break
+        assert user32.GetWindowLongW(hwnd, webui._GWL_EXSTYLE) & webui._WS_EX_TOPMOST
+    finally:
+        root.destroy()
 
 
 def test_strip_api_initial_data_has_latest_state(monkeypatch):

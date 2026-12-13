@@ -1186,6 +1186,29 @@ def _hide_from_taskbar(window: webview.Window) -> None:
     window.events.shown += apply
 
 
+_WS_EX_TOPMOST = 0x00000008
+# 그냥 -1로 넘기면 ctypes가 32비트 정수로 보내 64비트 Windows에서 "잘못된 창 핸들"(오류 1400)로
+# 실패한다. 포인터 크기로 넘겨야 HWND_TOPMOST로 읽힌다.
+_HWND_TOPMOST = ctypes.c_void_p(-1)
+# 위치·크기·포커스는 그대로 두고 쌓는 순서만 바꾼다(NOSIZE | NOMOVE | NOACTIVATE).
+# ASYNCWINDOWPOS는 띠 창 스레드가 바쁠 때 갱신 스레드가 기다리지 않게 한다.
+_SWP_RESTORE_TOPMOST = 0x0001 | 0x0002 | 0x0010 | 0x4000
+
+
+def _restore_strip_topmost(window: webview.Window) -> None:
+    """띠의 '항상 위'가 꺼져 있으면 다시 건다. 2026-12-13에 이 표시가 빠져 띠가 다른 창
+    뒤로 숨은 적이 있는데, 앱과 pywebview에는 끄는 코드가 없어 다른 프로그램 쪽으로
+    보고 있다(원인 미확정). 켜져 있을 때는 건드리지 않는다 -- 매번 다시 걸면 띠와
+    겹친 사용량 팝업 위로 띠가 갱신마다 튀어 올라온다."""
+    try:
+        hwnd = window.native.Handle.ToInt32()
+        user32 = ctypes.windll.user32
+        if not user32.GetWindowLongW(hwnd, _GWL_EXSTYLE) & _WS_EX_TOPMOST:
+            user32.SetWindowPos(hwnd, _HWND_TOPMOST, 0, 0, 0, 0, _SWP_RESTORE_TOPMOST)
+    except Exception:
+        pass
+
+
 def _create_strip() -> webview.Window:
     position = _strip_position(_STRIP_START_WIDTH)
     window = _new_window(
@@ -1219,6 +1242,7 @@ def update_strip(state: dict, on_click: Callable[[], None], on_close: Callable[[
         window.evaluate_js(f"window.__pushStrip && window.__pushStrip({data})")
     except Exception:
         pass
+    _restore_strip_topmost(window)
 
 
 def hide_strip() -> None:
