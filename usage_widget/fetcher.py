@@ -23,6 +23,13 @@ from usage_widget.paths import session_state_path
 API_BASE = "https://claude.ai/api/organizations"
 BOOTSTRAP_ENDPOINT = "https://claude.ai/edge-api/bootstrap?statsig_hashing_algorithm=djb2&growthbook_format=sdk"
 
+# TODO(김기정): 2026-12-13, 약관 위험이 남아 있다. Consumer Terms 3절 7항은 API 키나
+# Anthropic의 명시적 허락 없이 자동 방식으로 서비스에 접속하는 것을 금지하는데, 위의 두
+# 주소를 주기적으로 부르는 이 파일의 동작이 글자 그대로는 여기에 걸린다. 걸리면 사용자
+# 계정이 제한될 수 있고, 지금은 README 경고로 알리는 데 그친다. 확인할 것: Anthropic에
+# 허락을 문의할지(초안 있음, 창구는 support.claude.com의 support messenger), 공식으로
+# 사용량을 읽는 방법이 생겼는지.
+
 # 이 파일의 두 함수(fetch_usage/fetch_account_info)는 호출될 때마다 headless
 # Chrome을 매번 새로 하나씩 띄운다. 그런데 이 앱은 백그라운드 자동 갱신
 # 스레드(main.py의 _refresh_loop, 기본 60초 주기)와 사용자가 팝업에서
