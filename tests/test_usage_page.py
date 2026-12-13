@@ -226,6 +226,9 @@ def test_close_button_only_when_pinned(open_page):
     assert not page.locator("#btn-close").is_visible()
     page.click("#btn-pin")
     assert page.locator("#btn-close").is_visible()
+    # 고정하면 파란색(--accent). 공통 버튼 색 규칙에 덮이지 않는지 실제 색으로 본다.
+    page.mouse.move(0, 300)
+    assert page.locator("#btn-pin").evaluate("e => getComputedStyle(e).color") == "rgb(59, 130, 246)"
     page.click("#btn-close")
     assert page.evaluate("window.__closeCalls") == 1
 
@@ -369,6 +372,8 @@ def test_mini_button_shows_strip_state_and_toggles_it(open_page):
 
     assert mini.is_visible()
     assert "on" in mini.get_attribute("class")
+    # 켜져 있으면 파란색(--accent). 공통 버튼 색 규칙에 덮이지 않는지 실제 색으로 본다.
+    assert mini.evaluate("e => getComputedStyle(e).color") == "rgb(59, 130, 246)"
     mini.click()
     page.wait_for_function("!document.getElementById('btn-mini').classList.contains('on')")
     mini.click()

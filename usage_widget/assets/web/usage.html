@@ -90,8 +90,9 @@
   .foot.failed .foot-text { color: var(--orange); font-weight: 600; }
   .retry { font: inherit; font-weight: 600; border: 1px solid var(--card-border); border-radius: 6px; padding: 3px 8px; background: transparent; color: var(--accent); cursor: pointer; }
   .retry[hidden], html.v2 .v2-btn[hidden], #btn-refresh[hidden] { display: none; }
-  .js-pin.pinned { color: var(--accent); }
-  .js-mini.on { color: var(--accent); }
+  /* html.v2를 붙이는 이유: 공통 버튼 색(common.css의 html.v2 .v2-btn)보다 강해야 파랗게 보인다. */
+  html.v2 .js-pin.pinned { color: var(--accent); }
+  html.v2 .js-mini.on { color: var(--accent); }
   /* 톱니는 보조 글자 색이 아니라 본문 색으로 -- 유리 바탕이 옅어져도 묻히지 않게. */
   .foot .gear { margin-left: auto; width: 28px; height: 28px; color: var(--text); opacity: 0.72; }
   .foot .gear:hover { opacity: 1; }
@@ -190,11 +191,12 @@
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>
         </button>
       </div>
-      <!-- (Windows) 미니 모드 = 작업표시줄 위 한 줄 띠(strip.html) 켜기·끄기. 켜져 있으면 파란색. -->
+      <!-- (Windows) 미니 모드 = 작업표시줄 위 한 줄 띠(strip.html) 켜기·끄기. 켜져 있으면 파란색.
+           아이콘은 동영상 플레이어의 "미니 플레이어" 모양(창 오른쪽 아래의 작은 창). -->
       <button class="v2-btn round js-mini" id="btn-mini" hidden title="미니 모드" data-i18n-title="usage.mini_tooltip">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="10" width="12" height="4" rx="2"/>
-          <path d="M8 2v5.5M5.5 5L8 7.5 10.5 5"/>
+          <rect x="1.5" y="2.5" width="13" height="11" rx="2"/>
+          <rect x="7.5" y="8.5" width="5" height="3" rx="1" fill="currentColor" stroke="none"/>
         </svg>
       </button>
       <button class="v2-btn round js-pin" id="btn-pin" title="고정" data-i18n-title="usage.pin_tooltip">

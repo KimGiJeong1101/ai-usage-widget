@@ -234,7 +234,7 @@ A brief loading screen appears right after launch; the first time, a login windo
 | Bottom-right handle on the popup | Drag to resize |
 | Right-click → Open | Same as left-click — opens the usage popup. When logged out, it shows a log-in screen |
 | Right-click → Settings | Opens the usage popup on the settings screen: language, theme, tray icon style (on Windows, shown while the strip is off), (Windows) opacity, auto-refresh interval (pick from 10 sec to 60 min, or enter seconds), (Windows) launch at startup, limit reset alert |
-| (Windows) Right-click → Show usage strip | Turns the one-line strip above the taskbar on or off |
+| (Windows) Right-click → Mini mode | Turns the one-line strip (mini mode) above the taskbar on or off |
 | Right-click → Current version: vX.Y.Z | Click to check for updates right there — a notification if you're current, an in-place update on Windows if not, or the download page otherwise |
 | Right-click → Quit | Fully exits the widget |
 

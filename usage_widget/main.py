@@ -513,7 +513,7 @@ def _set_strip_visible(icon: pystray.Icon, visible: Optional[bool] = None) -> bo
 
 
 def _on_toggle_strip(icon: pystray.Icon, item) -> None:
-    """트레이 메뉴의 "한 줄 띠 보이기". 띠 창을 만들고 없애는 일은 pystray 콜백
+    """트레이 메뉴의 "미니 모드". 띠 창을 만들고 없애는 일은 pystray 콜백
     밖(데몬 스레드)에서 한다 -- 이 파일 맨 위 설명과 같은 이유."""
     threading.Thread(target=lambda: _set_strip_visible(icon), daemon=True).start()
 

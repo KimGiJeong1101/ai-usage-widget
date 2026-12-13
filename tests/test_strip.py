@@ -1,5 +1,5 @@
 """Windows의 한 줄 띠(webui.update_strip 등)와 트레이 쪽 연결(main._update_icon,
-"한 줄 띠 보이기" 메뉴)을 가짜 창·가짜 아이콘으로 확인한다. 실제 창은 띄우지 않는다.
+"미니 모드" 메뉴)을 가짜 창·가짜 아이콘으로 확인한다. 실제 창은 띄우지 않는다.
 
 설정 파일은 tmp_path로 바꿔서, 개발 PC의 실제 config.json을 건드리지 않는다."""
 
@@ -119,7 +119,7 @@ def test_macos_tray_keeps_usage_icon(monkeypatch, tray_state):
     assert icon.icon.tobytes() == build_icon_image(31, 93, style="big_number").tobytes()
 
 
-# ---- 트레이 메뉴 "한 줄 띠 보이기" ----
+# ---- 트레이 메뉴 "미니 모드" ----
 
 
 class _SyncThread:
