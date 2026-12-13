@@ -206,6 +206,8 @@ def test_update_strip_pushes_state_to_open_window(monkeypatch, strip_window):
 
 def test_strip_api_initial_data_has_latest_state(monkeypatch):
     monkeypatch.setattr(webui, "_IS_WINDOWS", True)
+    # _glass_mode()는 Windows 빌드 번호를 읽는데, macOS CI에는 그 함수가 없다.
+    monkeypatch.setattr(webui, "_glass_mode", lambda: None)
     _set_config(strip_visible=False)
     webui.update_strip({"state": "logged_out", "language": "ja"}, on_click=lambda: None, on_close=lambda: None)
 
