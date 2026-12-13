@@ -47,7 +47,7 @@
   .forecast[hidden] { display: none; }
   .fc-tag { font-size: 11px; font-weight: 600; color: var(--orange); }
   .fc-tag.calm { color: var(--muted); }
-  /* 세션 줄·주간 줄. 앞의 점 색: 주황 = 한도 도달 예상·다 씀, 노랑 = 빠듯함, 초록 = 여유, 회색 = 모으는 중 */
+  /* 세션 줄·주간 줄. 앞의 점 색: 주황 = 한도 도달 예상·다 씀, 노랑 = 주의, 초록 = 여유, 회색 = 모으는 중 */
   .fc-line { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: baseline; }
   .fc-line + .fc-line { padding-top: 10px; border-top: 1px solid var(--card-border); }
   .fc-key { font-size: 11px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
@@ -524,7 +524,7 @@
     return `${d.toLocaleDateString(locale(), { weekday: "short" })} ${timeText(ms)}`;
   }
 
-  // 리셋 전엔 한도에 안 닿아도 리셋 직전 예상이 이만큼 이상이면 남는 게 적어 "빠듯해요"로 알린다.
+  // 리셋 전엔 한도에 안 닿아도 리셋 직전 예상이 이만큼 이상이면 남는 게 적어 "주의"로 알린다.
   // 한도 알림 기준(80%)과 같게 맞췄다.
   const TIGHT_PERCENT = 80;
   function isTight(o) {

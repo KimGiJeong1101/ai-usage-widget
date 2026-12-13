@@ -138,7 +138,7 @@ def test_forecast_lines_and_daily_bars(open_page):
     assert "한도 도달" in page.locator("#fc-session .fc-main").inner_text()
     assert "약 30분 동안 못 씀" in page.locator("#fc-session .fc-sub").inner_text()
     assert "warn" in page.locator("#fc-session").get_attribute("class")
-    assert "리셋 직전 약 61% 사용 · 여유 있어요" in page.locator("#fc-weekly .fc-main").inner_text()
+    assert page.locator("#fc-weekly .fc-main").inner_text() == "이대로면 리셋 직전 약 61% 사용 · 여유"
     assert "ok" in page.locator("#fc-weekly").get_attribute("class")
     assert "calm" not in page.locator("#fc-tag").get_attribute("class")
     # 3.64번 -> "약 3.6번", 막대는 꽉 찬 3칸 + 일부 찬 1칸
@@ -150,10 +150,10 @@ def test_forecast_lines_and_daily_bars(open_page):
     assert not page.locator("#chart-note").is_visible()
 
 
-@pytest.mark.parametrize("projected, text, tone", [(79, "약 79% 사용 · 여유 있어요", "ok"), (80, "약 80% 사용 · 빠듯해요", "tight")])
+@pytest.mark.parametrize("projected, text, tone", [(79, "이대로면 리셋 직전 약 79% 사용 · 여유", "ok"), (80, "이대로면 리셋 직전 약 80% 사용 · 주의", "tight")])
 def test_safe_forecast_says_tight_from_80_percent(open_page, projected, text, tone):
-    # 리셋 전엔 한도에 안 닿아도 93%처럼 남는 게 적을 때 "여유 있음"이라고 하면 숫자와 말이 어긋난다.
-    # 한도 알림 기준(80%)부터 "빠듯해요"와 노란 점으로 알린다.
+    # 리셋 전엔 한도에 안 닿아도 93%처럼 남는 게 적을 때 "여유"라고 하면 숫자와 말이 어긋난다.
+    # 한도 알림 기준(80%)부터 "주의"와 노란 점으로 알린다.
     history = {
         "history_failed": False,
         "outlook": {"session": _outlook("safe", percent=50, projected=projected, resets_at=0), "weekly": _outlook("wait")},
@@ -162,7 +162,7 @@ def test_safe_forecast_says_tight_from_80_percent(open_page, projected, text, to
     }
     page = open_page(_initial(history))
     line = page.locator("#fc-session")
-    assert text in line.locator(".fc-main").inner_text()
+    assert line.locator(".fc-main").inner_text() == text
     assert line.get_attribute("class").split() == ["fc-line", tone]
     dot = line.locator(".fc-key").evaluate("el => getComputedStyle(el, '::before').backgroundColor")
     expected = page.evaluate(
