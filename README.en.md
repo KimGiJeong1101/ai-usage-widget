@@ -186,6 +186,11 @@ Detects if it's already running and quits quietly after letting you know, instea
 
 <br>
 
+<img src="docs/screenshot-strip.png" width="265" alt="One-line strip (mini mode)"><br>
+<sub>(Windows) One-line strip (mini mode) — sits right above the taskbar, showing session and weekly usage and the time left until the session resets</sub>
+
+<br><br>
+
 <img src="docs/screenshot-splash.png" width="220" alt="Startup loading screen"><br>
 <sub>A brief loading screen right after launch — a tray notification confirms it once more as it fades out</sub>
 

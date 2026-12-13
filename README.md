@@ -186,6 +186,11 @@ PC를 켤 때 자동으로 실행할지 여부를 설정에서 켜고 끌 수 �
 
 <br>
 
+<img src="docs/screenshot-strip.png" width="265" alt="한 줄 띠(미니 모드)"><br>
+<sub>(Windows) 한 줄 띠(미니 모드) — 작업표시줄 바로 위에 떠서 세션·주간 사용량과 세션 리셋까지 남은 시간을 보여 줍니다</sub>
+
+<br><br>
+
 <img src="docs/screenshot-splash.png" width="220" alt="시작 로딩 화면"><br>
 <sub>실행 직후 잠깐 뜨는 로딩 화면 — 사라지면서 트레이 알림으로 한 번 더 확인해줍니다</sub>
 
