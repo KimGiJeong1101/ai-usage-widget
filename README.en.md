@@ -241,6 +241,8 @@ A brief loading screen appears right after launch; the first time, a login windo
 ### When updates fail
 
 On PCs with security software, such as work machines, the update check or the automatic update can be blocked.
+Updates trust the Windows certificate store (the Keychain on macOS) the same way your browser does, so if GitHub opens in your browser,
+updating usually works even when security software inspects HTTPS.
 When that happens, the notification says which step failed and the likely cause (HTTPS inspection, a firewall or proxy, antivirus),
 and a failed automatic update opens the download page so you can grab the zip and replace the exe yourself.
 
@@ -259,6 +261,7 @@ Each failure adds a line to the file below (the last 200 lines are kept). Please
 | Tray icon | [`pystray`](https://github.com/moses-palmer/pystray) + [Pillow](https://python-pillow.org), rendered on the fly |
 | Popup UI | [`pywebview`](https://pywebview.flowrl.com/) — plain HTML/CSS/JS over the OS's built-in webview (WebView2 / WKWebView) |
 | Usage fetch & login | [Playwright](https://playwright.dev)'s headless browser context (real Chrome channel) |
+| Update check & download | [`httpx`](https://www.python-httpx.org) + [`truststore`](https://github.com/sethmlarson/truststore) (HTTPS verified against the OS certificate store) |
 | Packaging | [PyInstaller](https://pyinstaller.org) (onefile) |
 | Windows installer | [WiX Toolset](https://wixtoolset.org) v5 |
 | CI/CD | GitHub Actions (`windows-latest` + `macos-latest` auto-build → GitHub Releases) |

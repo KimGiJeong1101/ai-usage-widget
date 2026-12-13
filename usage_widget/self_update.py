@@ -102,6 +102,7 @@ import httpx
 
 from usage_widget import __version__
 from usage_widget.paths import update_log_path
+from usage_widget.update_check import ssl_context
 
 _ZIP_URL = "https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest/download/ClaudeUsageWidget-win.zip"
 
@@ -284,7 +285,7 @@ def cleanup_stale_update_files() -> bool:
 
 
 def _download_new_exe() -> bytes:
-    response = httpx.get(_ZIP_URL, timeout=60, follow_redirects=True)
+    response = httpx.get(_ZIP_URL, timeout=60, follow_redirects=True, verify=ssl_context())
     response.raise_for_status()
     with zipfile.ZipFile(io.BytesIO(response.content)) as zf:
         names = [n for n in zf.namelist() if n.lower().endswith(".exe")]

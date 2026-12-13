@@ -9,7 +9,8 @@ Windows·macOS 데스크톱 위젯. 혼자 개발하는 공개 저장소다.
 - pystray (트레이 아이콘), Pillow (아이콘 그리기), pywebview (팝업 창, 화면은 HTML/CSS/JS)
 - Playwright + 설치된 Google Chrome (`channel="chrome"`) — 로그인과 사용량 조회.
   번들 Chromium은 Cloudflare 봇 차단에 걸린다.
-- httpx (GitHub 릴리즈 확인), platformdirs (사용자 데이터 폴더)
+- httpx (GitHub 릴리즈 확인) + truststore (운영체제 인증서 저장소로 HTTPS 검증.
+  회사 보안 프로그램이 넣은 인증서를 믿기 위함), platformdirs (사용자 데이터 폴더)
 - 패키징: PyInstaller(단일 exe/app), WiX v5(MSI), macOS는 CI에서 .dmg
 
 ## 명령

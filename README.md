@@ -241,6 +241,8 @@ Python 설치 없이 바로 쓸 수 있는 빌드입니다. 아래 링크는 항
 ### 업데이트가 안 될 때
 
 회사 PC처럼 보안 프로그램이 있으면 업데이트 확인이나 자동 업데이트가 막힐 수 있습니다.
+업데이트는 브라우저처럼 Windows 인증서 저장소(macOS는 키체인)를 믿으므로, 보안 프로그램이 HTTPS를 검사하더라도
+브라우저에서 GitHub가 열리는 PC라면 대개 그대로 됩니다.
 실패하면 어느 단계에서 막혔는지와 짐작되는 원인(인증서 검사, 방화벽·프록시, 백신)을 알림으로 알려 주고,
 자동 업데이트가 실패하면 다운로드 페이지를 열어 줍니다. 거기서 zip을 받아 exe를 바꿔 넣으면 됩니다.
 
@@ -259,6 +261,7 @@ Python 설치 없이 바로 쓸 수 있는 빌드입니다. 아래 링크는 항
 | 트레이 아이콘 | [`pystray`](https://github.com/moses-palmer/pystray) + [Pillow](https://python-pillow.org)로 그때그때 렌더링 |
 | 팝업 UI | [`pywebview`](https://pywebview.flowrl.com/) — OS 내장 웹뷰(WebView2 / WKWebView) 위에 순수 HTML/CSS/JS |
 | 사용량 조회 · 로그인 | [Playwright](https://playwright.dev)의 headless 브라우저 컨텍스트 (실제 Chrome 채널 사용) |
+| 업데이트 확인 · 다운로드 | [`httpx`](https://www.python-httpx.org) + [`truststore`](https://github.com/sethmlarson/truststore) (운영체제 인증서 저장소로 HTTPS 검증) |
 | 패키징 | [PyInstaller](https://pyinstaller.org) (onefile) |
 | Windows 설치형 | [WiX Toolset](https://wixtoolset.org) v5 |
 | CI/CD | GitHub Actions (`windows-latest` + `macos-latest` 자동 빌드 → GitHub Releases) |

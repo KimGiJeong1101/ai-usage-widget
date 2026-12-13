@@ -8,6 +8,7 @@ dependencies = [
     "Pillow>=10.0",
     "playwright>=1.40",
     "httpx>=0.27",
+    "truststore>=0.10",
     "platformdirs>=4.0",
     "pywebview>=6.0",
 ]

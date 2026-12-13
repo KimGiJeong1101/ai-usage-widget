@@ -3,10 +3,13 @@
 실제 인터넷 요청은 하지 않는다 -- httpx.get을 가짜로 바꾼다.
 """
 
+import io
+import zipfile
 from types import SimpleNamespace
 
 import httpx
 import pytest
+import truststore
 
 from usage_widget import config as config_mod
 from usage_widget import i18n, main, self_update, update_check
@@ -99,3 +102,34 @@ def test_manual_check_up_to_date(monkeypatch, manual_check_state):
     main._on_update_click(icon, item=None)
 
     assert icon.notifications == [i18n.t("notify.up_to_date_msg", "ko", version=main.__version__)]
+
+
+class _FakeZipResponse:
+    def __init__(self):
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as zf:
+            zf.writestr("ClaudeUsageWidget.exe", b"new exe")
+        self.content = buffer.getvalue()
+
+    def raise_for_status(self):
+        pass
+
+
+def test_requests_trust_os_certificate_store(monkeypatch):
+    # 회사 보안 프로그램이 Windows 저장소에 넣은 인증서를 믿으려면, 버전 확인과
+    # 다운로드 둘 다 httpx 기본 목록(certifi) 대신 truststore 설정을 써야 한다.
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(kwargs)
+        return _FakeResponse("v0.0.1") if "api.github.com" in url else _FakeZipResponse()
+
+    monkeypatch.setattr(update_check.httpx, "get", fake_get)
+    monkeypatch.setattr(self_update.httpx, "get", fake_get)
+
+    update_check.check_for_update()
+    assert self_update._download_new_exe() == b"new exe"
+
+    assert len(calls) == 2
+    for kwargs in calls:
+        assert isinstance(kwargs.get("verify"), truststore.SSLContext)

@@ -14,15 +14,26 @@
 """
 
 import re
+import ssl
 from typing import Optional
 
 import httpx
+import truststore
 
 from usage_widget import __version__
 
 _REPO = "KimGiJeong1101/claude-usage-widget"
 _API_URL = f"https://api.github.com/repos/{_REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{_REPO}/releases/latest"
+
+
+def ssl_context() -> ssl.SSLContext:
+    """GitHub에 HTTPS로 접속할 때 쓸 인증서 검증 설정. httpx는 기본으로 자체
+    인증서 목록(certifi)만 믿는데, 회사 보안 프로그램은 HTTPS를 검사하려고 자기
+    인증서를 Windows 인증서 저장소(macOS는 키체인)에 넣어 둔다. 그래서 truststore로
+    운영체제 저장소를 믿게 해, 브라우저에서 열리는 PC라면 업데이트도 되게 한다.
+    (폐기 목록 확인은 기본으로 꺼져 있어, 그 서버가 막힌 회사망에서도 실패하지 않는다.)"""
+    return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
 
 
 def _parse_version(text: str) -> tuple:
@@ -47,7 +58,7 @@ def check_for_update() -> Optional[str]:
     제한에 걸림, 예상과 다른 응답이 옴 등) 예외를 그대로 올린다. 예전엔
     이것도 None으로 돌려줬는데, 그러면 트레이 메뉴의 수동 확인이 실패를
     "최신 버전입니다"로 알려줬다."""
-    response = httpx.get(_API_URL, timeout=10, follow_redirects=True)
+    response = httpx.get(_API_URL, timeout=10, follow_redirects=True, verify=ssl_context())
     response.raise_for_status()
     tag = response.json()["tag_name"]
 
