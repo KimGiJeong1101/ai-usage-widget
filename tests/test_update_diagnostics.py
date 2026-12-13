@@ -8,7 +8,7 @@
 """
 
 import ssl
-import subprocess
+import sys
 from types import SimpleNamespace
 
 import httpx
@@ -29,6 +29,14 @@ def _chained(outer_cls, inner):
         return exc
 
 
+def _virus_error():
+    """백신이 파일을 막았을 때의 오류(winerror 225). OSError의 네 번째 인자는
+    Windows에서만 winerror로 채워져서, macOS CI에서도 같게 시험하려고 속성으로 넣는다."""
+    exc = OSError(22, "virus")
+    exc.winerror = 225
+    return exc
+
+
 def _status_error(code, headers=None):
     request = httpx.Request("GET", "https://api.github.com/")
     response = httpx.Response(code, headers=headers or {}, request=request)
@@ -47,7 +55,7 @@ def _status_error(code, headers=None):
         (httpx.ConnectError("network is unreachable"), "network"),
         (httpx.ReadTimeout("timed out"), "network"),
         (PermissionError(13, "Access is denied"), "permission"),
-        (OSError(22, "virus", None, 225), "permission"),
+        (_virus_error(), "permission"),
         (ValueError("bad zip"), "other"),
         # 단계 정보로 감싸도 안쪽 원인으로 가른다.
         (self_update.UpdateStepError("save", PermissionError(13, "denied")), "permission"),
@@ -115,13 +123,14 @@ def test_apply_update_reports_save_stage(monkeypatch, tmp_path, frozen_exe):
     assert info.value.stage == "save"
 
 
+# 교체 도우미 배치 파일은 Windows 전용 인코딩(mbcs)으로 저장해서, 다른 OS에서는 저장 단계에서
+# 먼저 실패한다. 자동 업데이트 자체가 Windows에서만 돈다.
+@pytest.mark.skipif(sys.platform != "win32", reason="자동 업데이트는 Windows 전용")
 def test_apply_update_reports_launch_stage(monkeypatch, frozen_exe):
     def fail(*args, **kwargs):
         raise PermissionError(13, "Access is denied")
 
     monkeypatch.setattr(self_update.subprocess, "Popen", fail)
-    # CREATE_NO_WINDOW는 Windows에만 있어서, macOS CI에서도 돌게 값을 채운다.
-    monkeypatch.setattr(subprocess, "CREATE_NO_WINDOW", 0x08000000, raising=False)
 
     with pytest.raises(self_update.UpdateStepError) as info:
         self_update.apply_update()
