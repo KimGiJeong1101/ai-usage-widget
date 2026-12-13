@@ -34,6 +34,17 @@
 
 <br>
 
+> [!WARNING]
+> **This is an unofficial tool.** It is a personal project with no affiliation to Anthropic, and it is not permitted or endorsed by Anthropic.
+>
+> The widget runs your signed-in Chrome without a window and, on the interval you set, automatically reads your usage from undocumented endpoints the claude.ai web app uses internally.
+> Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) prohibit accessing the Services through automated means such as bots or scripts,
+> except through an API key or where Anthropic explicitly permits it, so this approach may fall under that clause.
+>
+> - Responsibility for a terms violation lies with the account owner, so your account could be restricted while you use this. Please use it with that understanding.
+> - Your login cookies are stored only on your PC and are never sent anywhere other than claude.ai.
+> - It may stop working without notice if Anthropic changes its endpoints or policies.
+
 ## ✨ Features
 
 <table>
