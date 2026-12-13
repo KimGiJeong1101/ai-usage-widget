@@ -47,13 +47,14 @@
   .forecast[hidden] { display: none; }
   .fc-tag { font-size: 11px; font-weight: 600; color: var(--orange); }
   .fc-tag.calm { color: var(--muted); }
-  /* 세션 줄·주간 줄. 앞의 점 색: 주황 = 한도 도달 예상·다 씀, 초록 = 여유, 회색 = 모으는 중 */
+  /* 세션 줄·주간 줄. 앞의 점 색: 주황 = 한도 도달 예상·다 씀, 노랑 = 빠듯함, 초록 = 여유, 회색 = 모으는 중 */
   .fc-line { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: baseline; }
   .fc-line + .fc-line { padding-top: 10px; border-top: 1px solid var(--card-border); }
   .fc-key { font-size: 11px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
   .fc-key::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--muted); opacity: .7; }
   .fc-line.warn .fc-key::before { background: var(--orange); opacity: 1; }
   .fc-line.ok .fc-key::before { background: var(--green); opacity: 1; }
+  .fc-line.tight .fc-key::before { background: var(--yellow); opacity: 1; }
   .fc-main { font-size: 13px; font-weight: 600; }
   .fc-line.warn .fc-main { color: var(--orange); }
   .fc-line.wait .fc-main { font-weight: 500; color: var(--muted); }
@@ -523,6 +524,13 @@
     return `${d.toLocaleDateString(locale(), { weekday: "short" })} ${timeText(ms)}`;
   }
 
+  // 리셋 전엔 한도에 안 닿아도 리셋 직전 예상이 이만큼 이상이면 남는 게 적어 "빠듯해요"로 알린다.
+  // 한도 알림 기준(80%)과 같게 맞췄다.
+  const TIGHT_PERCENT = 80;
+  function isTight(o) {
+    return o.state === "safe" && o.projected >= TIGHT_PERCENT;
+  }
+
   // 세션 줄 하나 또는 주간 줄 하나를 상황(usage_history.Outlook)에 맞게 채운다.
   function paintOutlookLine(el, o) {
     const main = el.querySelector(".fc-main");
@@ -541,7 +549,7 @@
       }
     } else if (o.state === "safe" || o.state === "idle") {
       main.textContent = o.state === "safe"
-        ? i18nFormat(lang, "usage.fc_safe", { percent: o.projected })
+        ? i18nFormat(lang, isTight(o) ? "usage.fc_tight" : "usage.fc_safe", { percent: o.projected })
         : i18nFormat(lang, "usage.fc_idle", { percent: o.percent });
       if (o.resets_at != null) subText = i18nFormat(lang, "usage.fc_reset", { reset: whenText(o.resets_at) });
     } else {
@@ -550,7 +558,8 @@
     }
     sub.hidden = subText == null;
     sub.textContent = subText || "";
-    const tone = o.state === "reach" || o.state === "full" ? "warn" : o.state === "wait" ? "wait" : "ok";
+    const tone = o.state === "reach" || o.state === "full" ? "warn"
+      : o.state === "wait" ? "wait" : isTight(o) ? "tight" : "ok";
     el.className = `fc-line ${tone}`;
     return tone;
   }
