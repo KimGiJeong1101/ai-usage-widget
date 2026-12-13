@@ -551,6 +551,22 @@ def _update_menu_enabled(item) -> bool:
     return not _update_in_progress and not _update_checking
 
 
+def _update_cause_text(exc: BaseException, lang: str) -> str:
+    """업데이트 실패 알림에 넣을 원인 안내. 인증서·프록시·백신처럼 원인을 가른
+    경우엔 할 일을 알려 주는 문구를, 가르지 못하면 원래 오류 문구를 보여준다."""
+    cause = self_update.classify_error(exc)
+    if cause != "other":
+        return i18n.t(f"update.cause.{cause}", lang)
+    # self_update.py는 이 두 가지 경우에 대해 사람이 읽을 문장이 아니라 고정된
+    # 영어 식별 문자열을 담아 예외를 던진다 -- 그래야 여기서 지금 사용자가 쓰는
+    # 언어에 맞는 문구를 찾아 보여줄 수 있다.
+    known_errors = {
+        self_update._ERROR_NOT_SUPPORTED: "update.error_not_supported",
+        self_update._ERROR_NO_EXE_IN_ZIP: "update.error_no_exe_in_zip",
+    }
+    return i18n.t(known_errors[str(exc)], lang) if str(exc) in known_errors else str(exc)
+
+
 def _start_update(icon: pystray.Icon) -> None:
     """새 버전을 다운로드해서 실제로 적용한다(Windows에서만 가능). 그 외
     환경에서는 그냥 릴리즈 페이지를 브라우저로 열어준다. 이 함수는
@@ -574,20 +590,16 @@ def _start_update(icon: pystray.Icon) -> None:
         except Exception as exc:
             _update_in_progress = False
             icon.update_menu()
-            # self_update.py는 이 두 가지 경우에 대해 사람이 읽을 문장이
-            # 아니라 고정된 영어 식별 문자열을 담아 예외를 던진다 -- 그래야
-            # 여기서 그 문자열을 보고 지금 사용자가 쓰는 언어에 맞는 문구를
-            # 찾아 보여줄 수 있기 때문이다. 우리가 미리 알고 있는 종류가
-            # 아닌 예외(네트워크 오류 등)라면, 번역할 방법이 없으니 그냥
-            # 원래 에러 문구를 그대로 보여준다.
-            known_errors = {
-                self_update._ERROR_NOT_SUPPORTED: "update.error_not_supported",
-                self_update._ERROR_NO_EXE_IN_ZIP: "update.error_no_exe_in_zip",
-            }
-            error_text = i18n.t(known_errors[str(exc)], lang) if str(exc) in known_errors else str(exc)
-            icon.notify(
-                i18n.t("notify.update_failed_msg", lang, error=error_text), i18n.t("notify.update_failed_title", lang)
-            )
+            stage = getattr(exc, "stage", None)
+            self_update.log_update_failure(stage or "update", self_update.describe_error(exc))
+            cause_text = _update_cause_text(exc, lang)
+            if stage:
+                message = i18n.t(
+                    "notify.update_failed_stage_msg", lang, stage=i18n.t(f"update.stage.{stage}", lang), cause=cause_text
+                )
+            else:
+                message = i18n.t("notify.update_failed_msg", lang, error=cause_text)
+            icon.notify(message, i18n.t("notify.update_failed_title", lang))
             # 뭐가 문제였든 상관없이(지금 자동 업데이트 방식이 생기기 전의
             # 아주 오래된 설치본이라거나, 네트워크가 잠깐 끊겼다거나, 권한
             # 문제라거나) 알림 문구 하나만 띄워서는 사용자가 다음에 뭘 해야
@@ -632,10 +644,14 @@ def _on_update_click(icon: pystray.Icon, item) -> None:
         lang = Config.load().language
         try:
             version = check_for_update()
-        except Exception:
+        except Exception as exc:
             _update_checking = False
             icon.update_menu()
-            icon.notify(i18n.t("notify.check_failed_msg", lang), i18n.t("notify.check_title", lang))
+            self_update.log_update_failure("check", self_update.describe_error(exc))
+            icon.notify(
+                i18n.t("notify.check_failed_msg", lang, cause=_update_cause_text(exc, lang)),
+                i18n.t("notify.check_title", lang),
+            )
             return
         _update_checking = False
         if version is None:
@@ -681,10 +697,11 @@ def _update_check_loop(icon: pystray.Icon) -> None:
                 except Exception:
                     pass
             icon.update_menu()
-        except Exception:
+        except Exception as exc:
             # _refresh_loop와 같은 이유 -- 여기서 예외 하나 때문에 이 데몬
             # 스레드가 조용히 죽으면, 그 뒤로는 업데이트 확인이 영영 안 돈다.
-            pass
+            # 자동 확인 실패는 알림을 띄우지 않고(6시간마다 뜨면 귀찮다) 기록만 남긴다.
+            self_update.log_update_failure("check", self_update.describe_error(exc))
         time.sleep(_UPDATE_CHECK_INTERVAL_SECONDS)
 
 
@@ -866,6 +883,8 @@ def run() -> None:
         _notify_already_running()
         return
     _previous_update_failed = cleanup_stale_update_files()
+    if _previous_update_failed:
+        self_update.log_update_failure("replace", "new exe was left over; the old version was started instead")
     autostart.refresh_registered_path()
 
     init_gui()

@@ -91,12 +91,17 @@ notes(private) 저장소의 기획 메모 참고.
 
 import io
 import os
+import ssl
 import subprocess
 import sys
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 import httpx
+
+from usage_widget import __version__
+from usage_widget.paths import update_log_path
 
 _ZIP_URL = "https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest/download/ClaudeUsageWidget-win.zip"
 
@@ -107,6 +112,86 @@ _ZIP_URL = "https://github.com/KimGiJeong1101/claude-usage-widget/releases/lates
 # 이 에러가 뜰 때만 한국어 문장이 섞여서 나오는 문제가 생긴다.
 _ERROR_NOT_SUPPORTED = "self-update is not supported on this build/platform"
 _ERROR_NO_EXE_IN_ZIP = "no .exe found in the release zip"
+
+# update.log는 계속 쌓이지 않게 마지막 이만큼만 남긴다. 6시간마다 도는 확인이
+# 오프라인에서 계속 실패해도 몇 달 치가 들어가는 크기다.
+_LOG_MAX_LINES = 200
+
+# GitHub 요청 한도를 넘겨도 403이 온다. 그건 회사 방화벽이 막은 게 아니다.
+_RATE_LIMIT_HEADER = "x-ratelimit-remaining"
+
+
+class UpdateStepError(Exception):
+    """apply_update()의 어느 단계(stage)에서 실패했는지를 원래 예외와 함께 담는다.
+    stage 값은 "download", "save", "launch"이고, main.py가 i18n.py의
+    "update.stage.<stage>" 문구로 바꿔 보여준다. str()은 원래 예외와 같아서,
+    main.py가 _ERROR_* 식별 문자열을 비교하는 방식도 그대로 통한다."""
+
+    def __init__(self, stage: str, original: BaseException):
+        super().__init__(str(original))
+        self.stage = stage
+        self.original = original
+
+
+def _exception_chain(exc: BaseException):
+    """httpx는 ssl 오류를 httpcore 오류로, 그걸 다시 httpx 오류로 감싸서 던진다.
+    진짜 원인은 안쪽에 있으므로 감싼 예외를 끝까지 따라간다."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        yield exc
+        exc = exc.__cause__ or exc.__context__
+
+
+def classify_error(exc: BaseException) -> str:
+    """업데이트 확인·다운로드·저장 실패를 원인별로 나눈다. 돌려주는 값은
+    "certificate", "blocked", "network", "permission", "other" 중 하나이고,
+    main.py가 i18n.py의 "update.cause.<값>" 안내 문구로 바꾼다.
+
+    보안 프로그램이 있는 PC에서 자주 나는 경우를 앞에서 먼저 가른다:
+    - certificate: 보안 프로그램·회사 프록시가 HTTPS를 열어 검사하려고 자기 인증서를
+      끼워 넣으면, 파이썬은 Windows 인증서 저장소가 아니라 자체 목록(certifi)을
+      보므로 그 인증서를 모른다며 연결을 끊는다.
+    - blocked: 프록시가 거절했거나(ProxyError, 407) 접속 자체를 막았다(403).
+    - permission: 백신이 새 exe 쓰기를 막았거나(winerror 225·226: 바이러스로 판정)
+      폴더에 쓰기 권한이 없다."""
+    chain = list(_exception_chain(exc))
+    if any(isinstance(e, ssl.SSLError) for e in chain):
+        return "certificate"
+    for e in chain:
+        if isinstance(e, httpx.ProxyError):
+            return "blocked"
+        if isinstance(e, httpx.HTTPStatusError) and e.response.status_code in (403, 407):
+            if e.response.headers.get(_RATE_LIMIT_HEADER) == "0":
+                return "other"
+            return "blocked"
+        if isinstance(e, httpx.TransportError):
+            return "network"
+        if isinstance(e, PermissionError) or getattr(e, "winerror", None) in (225, 226):
+            return "permission"
+    return "other"
+
+
+def log_update_failure(stage: str, detail: str) -> None:
+    """update.log 끝에 한 줄을 붙이고, 마지막 _LOG_MAX_LINES 줄만 남긴다.
+    기록은 부가 정보라서, 쓰다가 실패해도(디스크·권한 문제) 원래 실패 알림을
+    막지 않도록 OSError는 삼킨다."""
+    line = f"{datetime.now():%Y-%m-%d %H:%M:%S} v{__version__} {stage}: {detail}".replace("\n", " ")
+    path = update_log_path()
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        lines.append(line)
+        path.write_text("\n".join(lines[-_LOG_MAX_LINES:]) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def describe_error(exc: BaseException) -> str:
+    """update.log에 남길 설명. 원인 분류와, 감싼 예외의 종류를 안쪽까지 적는다
+    (예: "certificate ConnectError < ConnectError < SSLCertVerificationError: ...")."""
+    original = exc.original if isinstance(exc, UpdateStepError) else exc
+    names = " < ".join(type(e).__name__ for e in _exception_chain(original))
+    return f"{classify_error(exc)} {names}: {original}"
 
 # 이 배치 스크립트(윈도우 명령어를 순서대로 적어둔 텍스트 파일)가 하는 일:
 # 지금 이 앱(곧 스스로 종료할 예정)이 진짜로 완전히 종료될 때까지 기다렸다가,
@@ -227,15 +312,23 @@ def apply_update() -> None:
     if not can_self_update():
         raise RuntimeError(_ERROR_NOT_SUPPORTED)
 
-    new_exe_bytes = _download_new_exe()
+    # 단계마다 UpdateStepError로 감싸서, 실패 알림과 update.log에 "어디서" 막혔는지
+    # 남긴다. 보안 프로그램은 단계마다 막는 방식이 달라서(다운로드는 인증서·프록시,
+    # 저장은 백신) 단계를 알아야 원인을 좁힐 수 있다.
+    try:
+        new_exe_bytes = _download_new_exe()
+    except Exception as exc:
+        raise UpdateStepError("download", exc) from exc
 
     current = _current_exe_path()
     staged = _staged_path_for(current)
-    staged.write_bytes(new_exe_bytes)
-
     script_path = _relaunch_script_path_for(current)
-    script = _RELAUNCH_SCRIPT.format(pid=os.getpid(), target=current, staged=staged)
-    script_path.write_text(script, encoding="mbcs")
+    try:
+        staged.write_bytes(new_exe_bytes)
+        script = _RELAUNCH_SCRIPT.format(pid=os.getpid(), target=current, staged=staged)
+        script_path.write_text(script, encoding="mbcs")
+    except Exception as exc:
+        raise UpdateStepError("save", exc) from exc
 
     # 환경변수(environment variable, 프로세스를 실행할 때 함께 넘겨주는
     # 설정값 모음)에 PYINSTALLER_RESET_ENVIRONMENT=1을 심어서 넘겨준다.
@@ -250,9 +343,12 @@ def apply_update() -> None:
     # exe가 또다시 "부모 프로세스의 실행 파일이 다르다"는 그 보안 검증에
     # 걸려서, 이 도우미 스크립트를 만든 이유가 무색해진다.
     env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
-    subprocess.Popen(
-        ["cmd.exe", "/c", str(script_path)],
-        creationflags=subprocess.CREATE_NO_WINDOW,
-        close_fds=True,
-        env=env,
-    )
+    try:
+        subprocess.Popen(
+            ["cmd.exe", "/c", str(script_path)],
+            creationflags=subprocess.CREATE_NO_WINDOW,
+            close_fds=True,
+            env=env,
+        )
+    except Exception as exc:
+        raise UpdateStepError("launch", exc) from exc

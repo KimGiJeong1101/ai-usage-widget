@@ -238,6 +238,17 @@ A brief loading screen appears right after launch; the first time, a login windo
 | Right-click → Current version: vX.Y.Z | Click to check for updates right there — a notification if you're current, an in-place update on Windows if not, or the download page otherwise |
 | Right-click → Quit | Fully exits the widget |
 
+### When updates fail
+
+On PCs with security software, such as work machines, the update check or the automatic update can be blocked.
+When that happens, the notification says which step failed and the likely cause (HTTPS inspection, a firewall or proxy, antivirus),
+and a failed automatic update opens the download page so you can grab the zip and replace the exe yourself.
+
+Each failure adds a line to the file below (the last 200 lines are kept). Please attach it when reporting a problem.
+
+- Windows: `%LOCALAPPDATA%\ClaudeUsageWidget\ClaudeUsageWidget\update.log`
+- macOS: `~/Library/Application Support/ClaudeUsageWidget/update.log`
+
 <br>
 
 ## 🔧 Tech Stack

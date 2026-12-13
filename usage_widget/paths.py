@@ -31,3 +31,9 @@ def session_state_path() -> Path:
 def usage_history_path() -> Path:
     """사용량 기록(소진 예측·하루별 사용량용) SQLite 파일의 경로."""
     return data_dir() / "usage_history.sqlite3"
+
+
+def update_log_path() -> Path:
+    """업데이트 확인·적용이 실패한 기록을 남기는 텍스트 파일의 경로.
+    보안 프로그램이 있는 PC에서 왜 실패했는지 사용자가 열어 보거나 보내 줄 수 있게 한다."""
+    return data_dir() / "update.log"

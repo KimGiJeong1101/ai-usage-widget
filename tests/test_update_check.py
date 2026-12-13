@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from usage_widget import config as config_mod
-from usage_widget import i18n, main, update_check
+from usage_widget import i18n, main, self_update, update_check
 
 
 class _FakeResponse:
@@ -51,6 +51,7 @@ class _SyncThread:
 @pytest.fixture
 def manual_check_state(monkeypatch, tmp_path):
     monkeypatch.setattr(config_mod, "config_path", lambda: tmp_path / "config.json")
+    monkeypatch.setattr(self_update, "update_log_path", lambda: tmp_path / "update.log")
     monkeypatch.setattr(main, "threading", SimpleNamespace(Thread=_SyncThread))
     monkeypatch.setattr(main, "_update_available_version", None)
     monkeypatch.setattr(main, "_update_in_progress", False)
@@ -86,7 +87,7 @@ def test_manual_check_failure_says_check_failed(monkeypatch, manual_check_state)
 
     main._on_update_click(icon, item=None)
 
-    assert icon.notifications == [i18n.t("notify.check_failed_msg", "ko")]
+    assert icon.notifications == [i18n.t("notify.check_failed_msg", "ko", cause=i18n.t("update.cause.network", "ko"))]
     assert main._update_checking is False, "메뉴가 '업데이트 확인 중...'에 멈춰 있다"
 
 
