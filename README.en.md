@@ -41,7 +41,7 @@
 <td width="33%" valign="top">
 
 ### 📊 Always-visible usage
-On Windows, a one-line strip (mini mode) reading "Session N% · Weekly N%" sits right above the taskbar. Drag it anywhere; turn it off and on with its × or the mini mode button in the popup. While it's off, the tray icon shows usage instead. On macOS, the menu bar icon shows session (5-hour) usage. Session and weekly % also appear in the tray tooltip. One click opens a detail popup listing every limit — session, weekly, and per-model ones (e.g. Fable) — and you get a notification when any limit hits 80% or 90%.
+On Windows, a one-line strip (mini mode) reading "Session N% · Weekly N%" sits right above the taskbar, with a thin gauge under each number and the time left until the session resets. Drag it anywhere; turn it off and on with its × or the mini mode button in the popup. While it's off, the tray icon shows usage instead. On macOS, the menu bar icon shows session (5-hour) usage. Session and weekly % also appear in the tray tooltip. One click opens a detail popup listing every limit — session, weekly, and per-model ones (e.g. Fable) — and you get a notification when any limit hits 80% or 90%.
 
 </td>
 <td width="33%" valign="top">

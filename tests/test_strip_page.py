@@ -6,6 +6,7 @@ Chromium이 필요하다: playwright install chromium
 """
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -142,3 +143,65 @@ def test_close_button_hidden_without_hover(open_strip):
     page = open_strip({"state": "usage", "session": 1, "week": 2, "language": "ko"})
 
     assert page.evaluate("getComputedStyle(document.getElementById('btn-x')).opacity") == "0"
+
+
+def _in_minutes(minutes):
+    return int((time.time() + minutes * 60) * 1000)
+
+
+def test_session_reset_time_shows_after_session_number(open_strip):
+    page = open_strip({"state": "usage", "session": 39, "week": 34, "language": "ko",
+                       "session_resets_at": _in_minutes(130.5)})
+
+    assert _texts(page) == ["세션", "39%", "2시간 11분", "·", "주간", "34%"]
+    assert page.locator(".left").get_attribute("title") == "세션 리셋까지 남은 시간"
+
+
+@pytest.mark.parametrize("resets_at", [None, -5])
+def test_no_reset_time_before_session_starts_or_after_it_passed(open_strip, resets_at):
+    """리셋 시각이 없거나(아직 사용 전) 이미 지났으면 남은 시간을 아예 안 보인다."""
+    page = open_strip({"state": "usage", "session": 0, "week": 34, "language": "ko",
+                       "session_resets_at": None if resets_at is None else _in_minutes(resets_at)})
+
+    assert page.locator(".left").count() == 0
+
+
+def test_gauges_follow_percent_and_color(open_strip):
+    page = open_strip({"state": "usage", "session": 92, "week": 30, "language": "ko"})
+
+    fills = page.locator(".gauge > i").evaluate_all(
+        "els => els.map(e => [e.style.width, getComputedStyle(e).backgroundColor])"
+    )
+    assert fills == [["92%", "rgb(239, 68, 68)"], ["30%", "rgb(59, 130, 246)"]]
+
+
+def test_labels_sit_on_the_same_line_as_numbers(open_strip):
+    """게이지 때문에 숫자 칸이 높아져도 "세션"·"주간" 글자가 숫자와 같은 줄에 있어야 한다."""
+    page = open_strip({"state": "usage", "session": 39, "week": 34, "language": "ko",
+                       "session_resets_at": _in_minutes(60)})
+
+    bottoms = page.evaluate("""() => {
+        const b = (sel) => [...document.querySelectorAll(sel)].map(e => e.getBoundingClientRect().bottom);
+        return { labels: b('.k'), numbers: b('b.v'), left: b('.left') };
+    }""")
+    for label, number in zip(bottoms["labels"], bottoms["numbers"]):
+        assert abs(label - number) <= 2
+    assert abs(bottoms["left"][0] - bottoms["numbers"][0]) <= 2
+
+
+def test_reset_time_counts_down_without_new_usage(browser):
+    """사용량 갱신이 없어도 30초마다 다시 그려서 남은 시간이 줄어든다."""
+    page = browser.new_page(viewport={"width": 260, "height": 34})
+    start = 1_800_000_000_000
+    page.clock.install(time=start / 1000)
+    state = {"state": "usage", "session": 39, "week": 34, "language": "ko", "session_resets_at": start + 61 * 60000}
+    page.add_init_script(f"window.__initial = {json.dumps(_initial(state))};" + _FAKE_API)
+    page.goto(STRIP_PAGE.as_uri())
+    page.evaluate("window.dispatchEvent(new Event('pywebviewready'))")
+    page.wait_for_function("document.querySelector('.left')")
+    try:
+        assert page.inner_text(".left") == "1시간 1분"
+        page.clock.run_for(2 * 60 * 1000)
+        assert page.inner_text(".left") == "59분"
+    finally:
+        page.close()

@@ -117,11 +117,14 @@ def _update_icon(icon: pystray.Icon) -> None:
         )
         label = f"{base} ({usage_text})"
         icon.title = label if _last_error is None else f"{label} ({i18n.t('tray.tooltip_error', lang)})"
+        # 띠는 세션 리셋까지 남은 시간도 보여 준다(화면이 이 시각으로 직접 세서 줄여 감).
+        session_reset = next((l.resets_at for l in _latest_usage.limits if l.kind == "session"), None)
         strip = {
             "state": "usage",
             "session": _latest_usage.session_percent,
             "week": _latest_usage.week_percent,
             "failed": _last_error is not None,
+            "session_resets_at": int(session_reset.timestamp() * 1000) if session_reset else None,
         }
     icon.icon = build_logo_image() if _IS_WINDOWS and config.strip_visible else image
     update_strip(

@@ -4,13 +4,14 @@
 설정 파일은 tmp_path로 바꿔서, 개발 PC의 실제 config.json을 건드리지 않는다."""
 
 import json
+from datetime import datetime
 
 import pytest
 
 from usage_widget import config as config_mod
 from usage_widget import main, webui
 from usage_widget.config import Config
-from usage_widget.fetcher import UsageData
+from usage_widget.fetcher import LimitInfo, UsageData
 from usage_widget.tray_icon import build_icon_image, build_logo_image
 
 
@@ -64,12 +65,19 @@ def strip_window(monkeypatch):
 # ---- main._update_icon: 띠가 켜져 있으면 트레이는 로고, 사용량은 띠로 ----
 
 
+SESSION_RESET = datetime(2026, 12, 13, 17, 30)
+
+
 @pytest.fixture
 def tray_state(monkeypatch):
     monkeypatch.setattr(main, "_logged_out", False)
     monkeypatch.setattr(main, "_startup_waiting", False)
     monkeypatch.setattr(main, "_last_error", None)
-    monkeypatch.setattr(main, "_latest_usage", UsageData(session_percent=31, week_percent=93))
+    limits = [
+        LimitInfo(kind="weekly_all", percent=93, resets_at=datetime(2026, 12, 18, 9, 0)),
+        LimitInfo(kind="session", percent=31, resets_at=SESSION_RESET),
+    ]
+    monkeypatch.setattr(main, "_latest_usage", UsageData(session_percent=31, week_percent=93, limits=limits))
     strips = []
     monkeypatch.setattr(main, "update_strip", lambda state, on_click, on_close: strips.append(state))
     return strips
@@ -82,9 +90,24 @@ def test_windows_tray_shows_logo_and_strip_gets_usage(monkeypatch, tray_state):
     main._update_icon(icon)
 
     assert icon.icon.tobytes() == build_logo_image().tobytes()
-    assert tray_state == [{"state": "usage", "session": 31, "week": 93, "failed": False, "language": "ko"}]
+    # 리셋 시각은 주간이 아니라 세션 한도의 것이어야 한다.
+    assert tray_state == [{
+        "state": "usage", "session": 31, "week": 93, "failed": False,
+        "session_resets_at": int(SESSION_RESET.timestamp() * 1000), "language": "ko",
+    }]
     # 툴팁에는 여전히 사용량이 나온다.
     assert "31" in icon.title and "93" in icon.title
+
+
+def test_strip_has_no_reset_time_before_session_starts(monkeypatch, tray_state):
+    """세션을 아직 안 써서 리셋 시각이 없으면 None(띠는 남은 시간을 안 보임)."""
+    monkeypatch.setattr(main, "_IS_WINDOWS", True)
+    limits = [LimitInfo(kind="session", percent=0, resets_at=None)]
+    monkeypatch.setattr(main, "_latest_usage", UsageData(session_percent=0, week_percent=10, limits=limits))
+
+    main._update_icon(_FakeIcon())
+
+    assert tray_state[0]["session_resets_at"] is None
 
 
 def test_strip_marks_failed_refresh_and_logged_out(monkeypatch, tray_state):

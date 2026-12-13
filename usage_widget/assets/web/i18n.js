@@ -82,6 +82,7 @@ const I18N_TRANSLATIONS = {
     "strip.logged_out": "로그인 필요",
     "strip.failed": "갱신 실패 · 이전 값",
     "strip.tooltip": "클릭하면 사용량 팝업 · 끌어서 옮기기",
+    "strip.session_left_title": "세션 리셋까지 남은 시간",
   },
   en: {
     "usage.title": "Claude Usage",
@@ -161,6 +162,7 @@ const I18N_TRANSLATIONS = {
     "strip.logged_out": "Login needed",
     "strip.failed": "Refresh failed · old values",
     "strip.tooltip": "Click for details · drag to move",
+    "strip.session_left_title": "Time until the session resets",
   },
   ja: {
     "usage.title": "Claude 使用量",
@@ -240,6 +242,7 @@ const I18N_TRANSLATIONS = {
     "strip.logged_out": "ログインが必要",
     "strip.failed": "更新失敗・前回の値",
     "strip.tooltip": "クリックで詳細・ドラッグで移動",
+    "strip.session_left_title": "セッションがリセットされるまでの時間",
   },
   "zh-CN": {
     "usage.title": "Claude 用量",
@@ -319,6 +322,7 @@ const I18N_TRANSLATIONS = {
     "strip.logged_out": "需要登录",
     "strip.failed": "刷新失败 · 旧数值",
     "strip.tooltip": "点击查看详情 · 拖动以移动",
+    "strip.session_left_title": "距离会话重置的时间",
   },
 };
 
