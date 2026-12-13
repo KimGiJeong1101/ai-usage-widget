@@ -34,6 +34,7 @@ OUTLINE = (90, 90, 90)
 OUTLINE_WIDTH = 7
 
 _FONT_PATH = Path(__file__).parent / "assets" / "fonts" / "Pretendard-Bold.otf"
+_LOGO_PATH = Path(__file__).parent / "assets" / "app_icon.png"
 
 
 def color_for_percent(percent: int) -> tuple:
@@ -225,3 +226,11 @@ def build_icon_image(
         return _build_logged_out(style)
     builder = STYLES.get(style, STYLES[DEFAULT_STYLE])
     return builder(session_percent, week_percent)
+
+
+def build_logo_image() -> Image.Image:
+    """한 줄 띠가 켜져 있을 때의 Windows 트레이 아이콘. 사용량은 작업표시줄 위의 띠
+    (webui.update_strip)가 크게 보여 주므로, 16px 아이콘에 숫자를 우겨넣지 않고 앱
+    로고만 둔다. 띠를 끄면 main._update_icon이 다시 사용량 스타일로 그린다."""
+    with Image.open(_LOGO_PATH) as img:
+        return img.convert("RGBA").resize((SIZE, SIZE), Image.LANCZOS)

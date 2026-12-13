@@ -51,6 +51,7 @@ window.__closeCalls = 0;
 window.__switchCalls = 0;
 window.__refreshCalls = 0;
 window.__logoutCalls = 0;
+window.__stripVisible = true;
 window.pywebview = {
   api: {
     get_initial_data: async () => ({ ...window.__initial, fetched_at: Date.now() - 60000 }),
@@ -60,6 +61,7 @@ window.pywebview = {
     close: () => { window.__closeCalls += 1; },
     switch_account: () => { window.__switchCalls += 1; },
     logout: () => { window.__logoutCalls += 1; },
+    toggle_strip: async () => { window.__stripVisible = !window.__stripVisible; return window.__stripVisible; },
   },
 };
 """
@@ -351,3 +353,23 @@ def test_short_screen_shrinks_window(open_page):
     page.set_viewport_size({"width": 360, "height": 410 + int(delta)})
     body = page.evaluate("(() => { const b = document.querySelector('#scr-out .scr-body'); return [b.scrollHeight, b.clientHeight]; })()")
     assert body[0] <= body[1] + 1, "줄인 높이에서 내용이 잘린다"
+
+
+def test_mini_button_hidden_where_there_is_no_strip(open_page):
+    page = open_page(_initial(NO_HISTORY))  # strip_visible 없음 = macOS
+
+    assert not page.locator("#btn-mini").is_visible()
+
+
+def test_mini_button_shows_strip_state_and_toggles_it(open_page):
+    initial = _initial(NO_HISTORY)
+    initial["strip_visible"] = True
+    page = open_page(initial)
+    mini = page.locator("#btn-mini")
+
+    assert mini.is_visible()
+    assert "on" in mini.get_attribute("class")
+    mini.click()
+    page.wait_for_function("!document.getElementById('btn-mini').classList.contains('on')")
+    mini.click()
+    page.wait_for_function("document.getElementById('btn-mini').classList.contains('on')")

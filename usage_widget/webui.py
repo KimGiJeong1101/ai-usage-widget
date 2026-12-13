@@ -528,7 +528,15 @@ def _resolved_theme(theme: str) -> str:
 
 
 def _new_window(
-    title: str, page: str, js_api, width: int, height: int, position: tuple, glass: Optional[str] = None
+    title: str,
+    page: str,
+    js_api,
+    width: int,
+    height: int,
+    position: tuple,
+    glass: Optional[str] = None,
+    focus: bool = True,
+    min_size: tuple = (200, 100),
 ) -> webview.Window:
     """팝업들은 서로 완전히 독립적이다 -- 사용량 팝업과 스플래시를
     동시에 띄워둘 수 있고, 각자 따로 닫을 수 있다.
@@ -539,7 +547,11 @@ def _new_window(
 
     glass는 _glass_mode()의 값이다. 주면 창 뒤가 흐리게 비치는 유리 창으로
     만든다(_apply_glass). 이때는 페이지 바탕이 투명해야 해서 transparent=True로
-    만들고, 아크릴이 모서리 잘라 내기와 맞지 않아 _round_corners는 쓰지 않는다."""
+    만들고, 아크릴이 모서리 잘라 내기와 맞지 않아 _round_corners는 쓰지 않는다.
+
+    focus=False는 늘 떠 있는 한 줄 띠용이다. 뜰 때도, 눌렀을 때도 다른 앱의
+    포커스를 가져오지 않는다(pywebview가 WS_EX_NOACTIVATE를 붙임). min_size의 기본값은
+    pywebview의 기본값과 같다 -- 띠는 이보다 얇아야 해서 따로 넘긴다."""
     x, y = position
     background = _WINDOW_BG[_resolved_theme(Config.load().theme)]
     create_width, create_height = width, height
@@ -574,12 +586,15 @@ def _new_window(
         # 그대로 둔다.
         transparent=bool(glass) or not _IS_WINDOWS,
         background_color=background,
+        focus=focus,
+        min_size=min_size,
     )
     if glass:
         _apply_glass(window, glass)
     else:
         _round_corners(window)
-    _force_foreground(window)
+    if focus:
+        _force_foreground(window)
     return window
 
 
@@ -832,6 +847,7 @@ class _UsageApi:
         on_switch: Optional[Callable[[], None]] = None,
         on_logout: Optional[Callable[[], None]] = None,
         screen: str = "usage",
+        on_toggle_strip: Optional[Callable[[], bool]] = None,
     ):
         self._glass = glass
         self._history_error = history_error
@@ -851,6 +867,7 @@ class _UsageApi:
         self._on_switch = on_switch
         self._on_logout = on_logout
         self._screen = screen
+        self._on_toggle_strip = on_toggle_strip
 
     def get_initial_data(self) -> dict:
         data = {
@@ -867,6 +884,8 @@ class _UsageApi:
                 if self._account else None
             ),
             "settings": self._settings.get_initial_data() if self._settings else None,
+            # 머리줄의 "미니 모드" 버튼(한 줄 띠 켜기·끄기). 띠가 없는 환경(macOS)이면 None이라 숨는다.
+            "strip_visible": Config.load().strip_visible if self._on_toggle_strip else None,
         }
         # 로그아웃 상태나 시작 연결을 기다리는 중이면 보여 줄 사용량이 없다.
         if self._usage is not None and not self._logged_out:
@@ -896,6 +915,12 @@ class _UsageApi:
         연 뒤에 한 번 더 눌러야 불리므로 실수로 한 번 눌러 바로 로그아웃되지 않는다."""
         if self._on_switch is not None:
             self._on_switch()
+
+    def toggle_strip(self) -> Optional[bool]:
+        """머리줄의 "미니 모드" 버튼. 바뀐 뒤 띠가 보이는지를 돌려준다."""
+        if self._on_toggle_strip is None:
+            return None
+        return self._on_toggle_strip()
 
     def logout(self) -> None:
         self._logged_out = True
@@ -973,11 +998,14 @@ def _lock_for(key: str) -> threading.Lock:
         return _singleton_locks[key]
 
 
-def _focus_or_create(key: str, create: Callable[[], webview.Window]) -> None:
+def _focus_or_create(key: str, create: Callable[[], webview.Window], bring_existing: bool = True) -> None:
     """한 종류(`key`)의 팝업은 한 번에 최대 하나만 열려있게 보장한다.
     이게 없으면, 이미 열려있는 팝업을 트레이 아이콘(또는 메뉴 항목)을
     다시 클릭했을 때, 기존 창을 앞으로 가져오는 대신 겹쳐서 새 창이
-    하나 더 떠버렸다."""
+    하나 더 떠버렸다.
+
+    bring_existing=False는 한 줄 띠용이다 -- 이미 떠 있으면 아무것도 하지 않는다
+    (사용량이 갱신될 때마다 띠가 다른 앱의 포커스를 뺏으면 안 된다)."""
     lock = _lock_for(key)
     with lock:
         with _singleton_dict_lock:
@@ -1000,7 +1028,7 @@ def _focus_or_create(key: str, create: Callable[[], webview.Window]) -> None:
                             del _singleton_windows[key]
 
             window.events.closed += _unregister
-    if existing is not None:
+    if existing is not None and bring_existing:
         try:
             existing.show()
         except Exception:
@@ -1046,6 +1074,159 @@ def push_refresh_failed() -> None:
         pass
 
 
+# ---- 한 줄 띠 (Windows) ----
+# 작업표시줄 바로 위에 늘 떠 있는 "세션 N% · 주간 N%" 띠(strip.html). 트레이
+# 아이콘은 16px라 사용량이 잘 안 보여서, Windows에서는 트레이에 로고만 두고
+# (tray_icon.build_logo_image) 사용량은 여기서 크게 보여 준다. macOS는 메뉴바
+# 아이콘이 그대로 사용량을 보여 주고, 띠는 아직 확인하지 않아서 만들지 않는다.
+
+_STRIP_HEIGHT = 34
+# 글자 폭을 재기 전의 처음 폭(짐작값). 뜬 뒤 strip.html이 fit_width로 맞춘다.
+_STRIP_START_WIDTH = 190
+_STRIP_MIN_WIDTH = 80
+_WS_EX_TOOLWINDOW = 0x00000080
+_WS_EX_APPWINDOW = 0x00040000
+
+# 띠에 보여 줄 마지막 상태. main.py가 update_strip으로 넣고, 새로 뜬 띠는
+# get_initial_data로 가져간다(창이 뜨기 전에 온 갱신도 놓치지 않게).
+_strip_state: dict = {"state": "connecting"}
+_strip_on_click: Optional[Callable[[], None]] = None
+_strip_on_close: Optional[Callable[[], None]] = None
+
+
+def _strip_window() -> Optional[webview.Window]:
+    with _singleton_dict_lock:
+        return _singleton_windows.get("strip")
+
+
+class _StripApi:
+    """띠 화면이 부르는 js_api. 창을 직접 들고 있지 않고 그때그때 찾는다
+    (js_api가 창을 들고 있으면 안 되는 이유는 _UsageApi 설명 참고)."""
+
+    def get_initial_data(self) -> dict:
+        config = Config.load()
+        return {
+            "state": _strip_state,
+            "theme": config.theme if config.theme in THEMES else DEFAULT_THEME,
+            "glass": _glass_mode(),
+            "opacity": config.usage_popup_opacity,
+        }
+
+    def open_popup(self) -> None:
+        if _strip_on_click is not None:
+            threading.Thread(target=_strip_on_click, daemon=True).start()
+
+    def close_strip(self) -> None:
+        """띠의 × 버튼. 창을 닫는 것뿐 아니라 "띠 끔"으로 저장하고 트레이 아이콘을
+        사용량 표시로 되돌려야 해서, main.py가 넘긴 함수에 맡긴다."""
+        if _strip_on_close is not None:
+            threading.Thread(target=_strip_on_close, daemon=True).start()
+
+    def fit_width(self, width: float) -> None:
+        window = _strip_window()
+        if window is None:
+            return
+        try:
+            # 오른쪽 끝을 고정한다 -- 기본 자리가 트레이 바로 위(오른쪽 정렬)라서,
+            # 숫자 자릿수가 바뀌어도 띠가 트레이 쪽에서 떨어지지 않는다.
+            window.resize(
+                max(_STRIP_MIN_WIDTH, int(width)), _STRIP_HEIGHT, fix_point=FixPoint.NORTH | FixPoint.EAST
+            )
+        except Exception:
+            pass
+
+    def drag_ended(self) -> None:
+        """사용자가 띠를 끌어다 놓은 자리를 기억한다. 창의 이동 이벤트(moved)를 쓰지
+        않는 이유: 폭을 맞출 때(fit_width)도 창 위치가 바뀌어서, 기본 자리까지
+        "사용자가 고른 자리"로 저장돼 버린다."""
+        window = _strip_window()
+        if window is None:
+            return
+        x, y = window.x, window.y
+
+        def mutate(config: Config) -> None:
+            config.strip_x, config.strip_y = x, y
+
+        Config.modify(mutate)
+
+
+def _point_on_screen(x: int, y: int) -> bool:
+    """이 점이 지금 연결된 모니터 중 하나 위에 있는지. 모니터를 빼거나 해상도를
+    바꾸면 저장해 둔 띠 자리가 화면 밖이 될 수 있다."""
+
+    class _Point(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+    _MONITOR_DEFAULTTONULL = 0
+    return bool(ctypes.windll.user32.MonitorFromPoint(_Point(x, y), _MONITOR_DEFAULTTONULL))
+
+
+def _strip_position(width: int) -> tuple:
+    config = Config.load()
+    x, y = config.strip_x, config.strip_y
+    if x is not None and y is not None and _point_on_screen(x + width // 2, y + _STRIP_HEIGHT // 2):
+        return x, y
+    x, y, _grow_upward = _position_near_tray(width, _STRIP_HEIGHT)
+    return x, y
+
+
+def _hide_from_taskbar(window: webview.Window) -> None:
+    """띠는 늘 떠 있는 보조 창이라 작업표시줄 버튼·Alt+Tab 목록에 나오면 안 된다.
+    도구 창(WS_EX_TOOLWINDOW)으로 바꾸면 둘 다에서 빠진다."""
+
+    def apply(*_args):
+        try:
+            hwnd = window.native.Handle.ToInt32()
+            user32 = ctypes.windll.user32
+            style = user32.GetWindowLongW(hwnd, _GWL_EXSTYLE)
+            user32.SetWindowLongW(hwnd, _GWL_EXSTYLE, (style | _WS_EX_TOOLWINDOW) & ~_WS_EX_APPWINDOW)
+        except Exception:
+            pass
+
+    window.events.shown += apply
+
+
+def _create_strip() -> webview.Window:
+    position = _strip_position(_STRIP_START_WIDTH)
+    window = _new_window(
+        "Claude Usage", "strip.html", _StripApi(), _STRIP_START_WIDTH, _STRIP_HEIGHT, position,
+        glass=_glass_mode(), focus=False, min_size=(_STRIP_MIN_WIDTH, _STRIP_HEIGHT),
+    )
+    _hide_from_taskbar(window)
+    return window
+
+
+def update_strip(state: dict, on_click: Callable[[], None], on_close: Callable[[], None]) -> None:
+    """main.py가 사용량·로그인 상태가 바뀔 때마다(트레이 아이콘을 다시 그릴 때) 부른다.
+    state는 {"state": "usage"|"connecting"|"logged_out", "session", "week",
+    "failed", "language"}. 띠를 꺼 뒀으면 상태만 기억해 둔다. on_click은 띠를
+    눌렀을 때, on_close는 띠의 × 버튼을 눌렀을 때 불린다."""
+    global _strip_state, _strip_on_click, _strip_on_close
+    if not _IS_WINDOWS:
+        return
+    _strip_state = state
+    _strip_on_click = on_click
+    _strip_on_close = on_close
+    if not Config.load().strip_visible:
+        return
+    window = _strip_window()
+    if window is None:
+        # 새 창은 뜨면서 get_initial_data로 방금 넣은 상태를 가져간다.
+        _focus_or_create("strip", _create_strip, bring_existing=False)
+        return
+    data = json.dumps(state)
+    try:
+        window.evaluate_js(f"window.__pushStrip && window.__pushStrip({data})")
+    except Exception:
+        pass
+
+
+def hide_strip() -> None:
+    window = _strip_window()
+    if window is not None:
+        _safe_destroy(window)
+
+
 # 설정 화면·로그인 안내 화면으로 열 때의 처음 높이(짐작값). 실제 높이는 창이 뜬 뒤
 # usage.html의 fitWindowToContent()가 맞춘다.
 _USAGE_POPUP_OTHER_SCREEN_HEIGHT = 480
@@ -1063,6 +1244,7 @@ def show_usage_popup(
     on_logout: Optional[Callable[[], None]] = None,
     on_saved: Optional[Callable[[], None]] = None,
     screen: str = "usage",
+    on_toggle_strip: Optional[Callable[[], bool]] = None,
 ) -> None:
     """사용량 팝업을 연다. 설정과 계정도 이 팝업 안에 있다(설정은 아래 줄 톱니로
     바꾸는 화면, 계정은 제목 아래 이메일 메뉴). screen="settings"면 설정 화면으로
@@ -1076,7 +1258,8 @@ def show_usage_popup(
     새 데이터가 준비될 때까지 그 안에서 멈춰 있어도(block) 된다. 새로운
     UsageData를 반환하거나(실패 시 None) -- 여기서 멈춰 있어도 괜찮은 이유는
     pywebview가 js_api 호출을 자기 UI 스레드가 아닌 별도 스레드에서
-    실행해주기 때문이다. on_saved는 설정을 저장한 직후 불린다."""
+    실행해주기 때문이다. on_saved는 설정을 저장한 직후 불린다. on_toggle_strip은
+    머리줄의 "미니 모드" 버튼이 부르며, 바뀐 뒤 한 줄 띠가 보이는지를 돌려준다."""
     with _singleton_dict_lock:
         existing = _singleton_windows.get("usage")
     if existing is not None and screen == "settings":
@@ -1125,6 +1308,7 @@ def show_usage_popup(
             on_switch=on_switch,
             on_logout=on_logout,
             screen=screen,
+            on_toggle_strip=on_toggle_strip,
         )
         window = _new_window(i18n.t("tray.tooltip_base", lang), "usage.html", api, width, height, (x, y), glass)
         box.append(window)

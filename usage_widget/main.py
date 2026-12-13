@@ -21,6 +21,7 @@ pywebview는 webview.start()(메인 스레드에서 실행해야 함)를 부르�
 거의 없고 혹시 모를 위험을 확실히 없애주니 그대로 유지한다.
 """
 
+import sys
 import threading
 import time
 import webbrowser
@@ -35,11 +36,12 @@ from usage_widget.fetcher import SessionExpiredError, UsageData, browser_launch_
 from usage_widget.paths import session_state_path, usage_history_path
 from usage_widget import self_update
 from usage_widget.self_update import apply_update, can_self_update, cleanup_stale_update_files
-from usage_widget.tray_icon import build_icon_image
+from usage_widget.tray_icon import build_icon_image, build_logo_image
 from usage_widget.update_check import RELEASES_URL, check_for_update
 from usage_widget.usage_history import UsageHistory
 from usage_widget.webui import (
     close_splash,
+    hide_strip,
     init_gui,
     limit_label,
     push_refresh_failed,
@@ -49,7 +51,13 @@ from usage_widget.webui import (
     shutdown_gui,
     show_splash,
     show_usage_popup,
+    update_strip,
 )
+
+# Windows는 사용량을 작업표시줄 위의 한 줄 띠(webui.update_strip)로 보여 주고, 띠가
+# 켜져 있는 동안은 트레이 아이콘에 앱 로고만 둔다. 띠를 끄면 트레이 아이콘이 다시
+# 사용량을 그린다. macOS는 띠 없이 메뉴바 아이콘이 사용량을 보여 준다.
+_IS_WINDOWS = sys.platform == "win32"
 
 _UPDATE_CHECK_INTERVAL_SECONDS = 6 * 60 * 60
 
@@ -85,7 +93,7 @@ class _LoginCancelledError(Exception):
 
 
 def _update_icon(icon: pystray.Icon) -> None:
-    """지금 사용량 퍼센트를 트레이 아이콘에 반영한다. 만약 마지막으로
+    """지금 사용량 퍼센트를 트레이 아이콘(Windows는 한 줄 띠)에 반영한다. 만약 마지막으로
     시도한 갱신이 실패했거나 로그아웃 상태라면, 트레이 아이콘에 마우스를
     올렸을 때 뜨는 툴팁(tooltip)에 그 사실도 같이 적어준다 -- 이렇게 안
     하면, 백그라운드 스레드가 죽어버린 경우(예: 재로그인 창을 사용자가
@@ -95,19 +103,32 @@ def _update_icon(icon: pystray.Icon) -> None:
     lang = config.language
     base = i18n.t("tray.tooltip_base", lang)
     if _logged_out:
-        icon.icon = build_icon_image(0, 0, style=config.tray_icon_style, logged_out=True)
+        image = build_icon_image(0, 0, style=config.tray_icon_style, logged_out=True)
         icon.title = f"{base} ({i18n.t('tray.tooltip_logged_out', lang)})"
-        return
-    if _startup_waiting:
-        icon.icon = build_icon_image(0, 0, style=config.tray_icon_style, logged_out=True)
+        strip = {"state": "logged_out"}
+    elif _startup_waiting:
+        image = build_icon_image(0, 0, style=config.tray_icon_style, logged_out=True)
         icon.title = f"{base} ({i18n.t('tray.tooltip_connecting', lang)})"
-        return
-    icon.icon = build_icon_image(_latest_usage.session_percent, _latest_usage.week_percent, style=config.tray_icon_style)
-    usage_text = i18n.t(
-        "tray.tooltip_usage", lang, session=_latest_usage.session_percent, week=_latest_usage.week_percent
+        strip = {"state": "connecting"}
+    else:
+        image = build_icon_image(_latest_usage.session_percent, _latest_usage.week_percent, style=config.tray_icon_style)
+        usage_text = i18n.t(
+            "tray.tooltip_usage", lang, session=_latest_usage.session_percent, week=_latest_usage.week_percent
+        )
+        label = f"{base} ({usage_text})"
+        icon.title = label if _last_error is None else f"{label} ({i18n.t('tray.tooltip_error', lang)})"
+        strip = {
+            "state": "usage",
+            "session": _latest_usage.session_percent,
+            "week": _latest_usage.week_percent,
+            "failed": _last_error is not None,
+        }
+    icon.icon = build_logo_image() if _IS_WINDOWS and config.strip_visible else image
+    update_strip(
+        {**strip, "language": lang},
+        on_click=lambda: _on_open(icon, None),
+        on_close=lambda: _set_strip_visible(icon, False),
     )
-    label = f"{base} ({usage_text})"
-    icon.title = label if _last_error is None else f"{label} ({i18n.t('tray.tooltip_error', lang)})"
 
 
 # 한도마다 이 퍼센트를 처음 넘는 순간 트레이 알림을 한 번씩 띄운다.
@@ -457,6 +478,7 @@ def _open_popup(icon: pystray.Icon, screen: str) -> None:
             on_logout=None if _startup_waiting else (lambda: _do_logout(icon)),
             on_saved=lambda: _settings_saved(icon),
             screen=screen,
+            on_toggle_strip=(lambda: _set_strip_visible(icon)) if _IS_WINDOWS else None,
         ),
         daemon=True,
     ).start()
@@ -471,6 +493,29 @@ def _on_open(icon: pystray.Icon, item) -> None:
 
 def _on_settings(icon: pystray.Icon, item) -> None:
     _open_popup(icon, "settings")
+
+
+def _set_strip_visible(icon: pystray.Icon, visible: Optional[bool] = None) -> bool:
+    """한 줄 띠를 켜거나 끄고 저장한다(visible이 None이면 뒤집는다). 띠의 × 버튼,
+    사용량 팝업의 "미니 모드" 버튼, 트레이 메뉴가 모두 여기를 거친다. 바뀐 뒤 띠가
+    보이는지를 돌려준다."""
+
+    def mutate(config: Config) -> None:
+        config.strip_visible = (not config.strip_visible) if visible is None else visible
+
+    shown = Config.modify(mutate).strip_visible
+    if not shown:
+        hide_strip()
+    # 트레이 아이콘을 로고/사용량 중 맞는 쪽으로 다시 그리고, 켰으면 띠를 띄운다.
+    _update_icon(icon)
+    icon.update_menu()  # 메뉴의 체크 표시를 다시 그린다(_settings_saved와 같은 이유)
+    return shown
+
+
+def _on_toggle_strip(icon: pystray.Icon, item) -> None:
+    """트레이 메뉴의 "한 줄 띠 보이기". 띠 창을 만들고 없애는 일은 pystray 콜백
+    밖(데몬 스레드)에서 한다 -- 이 파일 맨 위 설명과 같은 이유."""
+    threading.Thread(target=lambda: _set_strip_visible(icon), daemon=True).start()
 
 
 def _on_quit(icon: pystray.Icon, item) -> None:
@@ -677,6 +722,12 @@ def _build_menu() -> pystray.Menu:
     return pystray.Menu(
         pystray.MenuItem(lambda item: i18n.t("tray.open", Config.load().language), _on_open, default=True),
         pystray.MenuItem(lambda item: i18n.t("tray.settings", Config.load().language), _on_settings),
+        pystray.MenuItem(
+            lambda item: i18n.t("tray.strip", Config.load().language),
+            _on_toggle_strip,
+            checked=lambda item: Config.load().strip_visible,
+            visible=_IS_WINDOWS,
+        ),
         pystray.Menu.SEPARATOR,
         pystray.MenuItem(_update_menu_text, _on_update_click, enabled=_update_menu_enabled),
         pystray.Menu.SEPARATOR,
@@ -822,7 +873,9 @@ def run() -> None:
         global _latest_usage, _logged_out, _last_error, _startup_waiting
         icon = pystray.Icon(
             "claude-usage-widget",
-            build_icon_image(0, 0, style=Config.load().tray_icon_style, logged_out=True),
+            build_logo_image()
+            if _IS_WINDOWS and Config.load().strip_visible
+            else build_icon_image(0, 0, style=Config.load().tray_icon_style, logged_out=True),
             i18n.t("tray.tooltip_base", Config.load().language),
             _build_menu(),
         )

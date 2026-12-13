@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko" class="v2">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="common.css">
+<script src="common.js"></script>
+<script src="i18n.js"></script>
+<style>
+  /* 작업표시줄 위에 늘 떠 있는 한 줄 띠(Windows). 트레이 아이콘(16px)이 작아서
+     사용량이 잘 안 보인다는 의견으로 만들었다. 창 크기는 글자 폭에 맞춰
+     Python(webui._StripApi.fit_width)이 줄이고 늘린다. */
+  .panel {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px 0 14px;
+    gap: 4px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  html.v2 .panel:hover {
+    border-color: var(--muted);
+  }
+  #strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    font-size: 13px;
+  }
+  .k { color: var(--muted); font-weight: 500; }
+  .v { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .sep { color: var(--muted); margin: 0 2px; }
+  .msg { color: var(--muted); font-weight: 500; }
+  /* 갱신 실패: 숫자는 마지막으로 받은 값 그대로 두고, 빨간 점으로만 알린다. */
+  .fail-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); flex: none; }
+  /* 닫기(×): 마우스를 올렸을 때만 보인다. 자리는 늘 차지해서, 보였다 숨었다 할 때
+     글자가 밀리거나 창 폭이 바뀌지 않는다. */
+  #btn-x {
+    width: 22px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 6px;
+    background: transparent; color: var(--muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .panel:hover #btn-x { opacity: 1; }
+  #btn-x:hover { background: var(--hover); color: var(--text); }
+  #btn-x svg { width: 10px; height: 10px; }
+</style>
+</head>
+<body>
+  <div class="panel" id="panel" data-i18n-title="strip.tooltip">
+    <div id="strip"><span class="msg" data-i18n="strip.connecting">연결 중…</span></div>
+    <button id="btn-x" title="닫기" data-i18n-title="common.close_tooltip">
+      <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg>
+    </button>
+  </div>
+
+<script>
+  let lang = "ko";
+  let state = { state: "connecting" };
+
+  // usage.html의 게이지 색과 같은 기준(90% 이상 빨강, 70% 이상 주황).
+  function percentColor(p) {
+    return p >= 90 ? "var(--red)" : p >= 70 ? "var(--orange)" : "var(--accent)";
+  }
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    node.className = cls;
+    node.textContent = text;
+    return node;
+  }
+
+  function render() {
+    const box = document.getElementById("strip");
+    box.replaceChildren();
+    if (state.state === "usage") {
+      const value = (p) => {
+        const node = el("b", "v", `${p}%`);
+        node.style.color = percentColor(p);
+        return node;
+      };
+      box.append(
+        el("span", "k", i18nText(lang, "usage.fc_session")), value(state.session),
+        el("span", "sep", "·"),
+        el("span", "k", i18nText(lang, "usage.fc_weekly")), value(state.week),
+      );
+      if (state.failed) {
+        const dot = el("span", "fail-dot", "");
+        dot.title = i18nText(lang, "strip.failed");
+        box.append(dot);
+      }
+    } else {
+      const key = state.state === "logged_out" ? "strip.logged_out" : "strip.connecting";
+      box.append(el("span", "msg", i18nText(lang, key)));
+    }
+    // 창 폭을 글자에 맞춘다: 왼쪽 여백 14 + 글자 + 간격 4 + 닫기 22 + 오른쪽 여백 4 + 테두리 2.
+    window.pywebview.api.fit_width(Math.ceil(box.getBoundingClientRect().width) + 46);
+  }
+
+  // Python(webui.update_strip)이 사용량을 새로 받을 때와 설정을 저장할 때 부른다.
+  // 언어도 같이 와서, 설정에서 언어를 바꾸면 띠도 바로 바뀐다.
+  window.__pushStrip = (next) => {
+    lang = next.language || lang;
+    applyI18n(lang);
+    state = next;
+    render();
+  };
+
+  // 띠 전체를 끌면 창이 옮겨진다(pywebview easy_drag). 누른 자리에서 거의
+  // 안 움직이고 뗐을 때만 "클릭"으로 보고 사용량 팝업을 연다.
+  let downAt = null;
+  const closeBtn = document.getElementById("btn-x");
+  // 닫기를 누를 때는 창 끌기(easy_drag)와 팝업 열기가 같이 일어나지 않게 막는다.
+  // mousedown이 문서까지 안 가면 downAt이 비어 있어서, 아래 mouseup도 팝업을 열지 않는다.
+  closeBtn.addEventListener("mousedown", (ev) => ev.stopPropagation());
+  closeBtn.addEventListener("click", () => window.pywebview.api.close_strip());
+  document.addEventListener("mousedown", (ev) => {
+    if (ev.button === 0) downAt = [ev.screenX, ev.screenY];
+  });
+  document.addEventListener("mouseup", (ev) => {
+    if (ev.button !== 0 || !downAt) return;
+    const moved = Math.abs(ev.screenX - downAt[0]) + Math.abs(ev.screenY - downAt[1]);
+    downAt = null;
+    if (moved < 4) window.pywebview.api.open_popup();
+    else window.pywebview.api.drag_ended();
+  });
+
+  window.addEventListener("pywebviewready", async () => {
+    const data = await window.pywebview.api.get_initial_data();
+    if (data.glass) {
+      document.documentElement.classList.add("glass", `glass-${data.glass}`);
+      applyGlassOpacity(data.opacity);
+    }
+    applyTheme(data.theme);
+    window.__pushStrip(data.state);
+  });
+</script>
+</body>
+</html>

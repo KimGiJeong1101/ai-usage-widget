@@ -23,6 +23,9 @@ RADIUS = int(SIZE * 0.22)
 ACCENT = (59, 130, 246)  # --accent (#3b82f6)
 ACCENT_2 = (139, 92, 246)  # --accent-2 (#8b5cf6)
 OUT_DIR = Path(__file__).parent.parent / "installer" / "icon"
+# Windows 트레이 아이콘(tray_icon.build_logo_image)이 쓰는 작은 사본. 앱 패키지 안에
+# 있어야 빌드한 exe에도 들어간다(installer/는 빌드에 포함되지 않음).
+TRAY_LOGO_PATH = Path(__file__).parent.parent / "usage_widget" / "assets" / "app_icon.png"
 
 
 def _lerp(a: tuple, b: tuple, t: float) -> tuple:
@@ -86,7 +89,10 @@ def main() -> None:
     ico_path = OUT_DIR / "ClaudeUsageWidget.ico"
     master.save(ico_path, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 
+    master.resize((256, 256), Image.LANCZOS).save(TRAY_LOGO_PATH)
+
     print(f"Wrote {png_path}")
+    print(f"Wrote {TRAY_LOGO_PATH}")
     print(f"Wrote {ico_path}")
 
 

@@ -85,15 +85,16 @@ git clone <notes 저장소 URL> notes
 
 ## 7. 웹 UI(팝업) 수정 시 팁
 
-팝업 화면은 두 파일입니다. `usage_widget/assets/web/usage.html`은 사용량 팝업으로,
+팝업 화면은 세 파일입니다. `usage_widget/assets/web/usage.html`은 사용량 팝업으로,
 사용량·설정·로그인 안내 화면 3개와 계정 메뉴가 한 파일에 있습니다.
-`splash.html`은 시작 로딩 화면입니다. pywebview 창 없이 **브라우저에서 그냥 파일을
+`splash.html`은 시작 로딩 화면, `strip.html`은 Windows에서 작업표시줄 위에 늘 떠 있는
+한 줄 띠(미니 모드)입니다. 띠가 켜져 있는 동안 Windows 트레이 아이콘은 로고만 보여 줍니다. pywebview 창 없이 **브라우저에서 그냥 파일을
 직접 열어도** 레이아웃/스타일은 바로 확인할 수 있습니다 (단, `window.pywebview.api`
 호출 부분은 당연히 동작하지 않으므로 데이터는 안 채워집니다). 레이아웃/색상만
 빠르게 확인할 때 유용합니다.
 
 화면 동작(화면 전환, 저장 실패 표시, 창 높이 맞춤 등)은 `tests/test_usage_page.py`,
-`tests/test_settings_page.py`, `tests/test_splash_page.py`처럼 가짜
+`tests/test_settings_page.py`, `tests/test_splash_page.py`, `tests/test_strip_page.py`처럼 가짜
 `window.pywebview.api`를 페이지보다 먼저 넣어 Playwright로 띄우는 화면 테스트로
 확인합니다. 화면을 고치면 이 테스트를 같이 고치거나 추가하세요.
 

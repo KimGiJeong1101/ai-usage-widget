@@ -25,6 +25,7 @@ _TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "ko": {
         "tray.open": "열기",
         "tray.settings": "설정",
+        "tray.strip": "한 줄 띠 보이기",
         "tray.quit": "종료",
         "tray.tooltip_base": "Claude 사용량",
         "tray.tooltip_logged_out": "로그아웃됨",
@@ -73,6 +74,7 @@ _TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "en": {
         "tray.open": "Open",
         "tray.settings": "Settings",
+        "tray.strip": "Show usage strip",
         "tray.quit": "Quit",
         "tray.tooltip_base": "Claude Usage",
         "tray.tooltip_logged_out": "logged out",
@@ -121,6 +123,7 @@ _TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "ja": {
         "tray.open": "開く",
         "tray.settings": "設定",
+        "tray.strip": "使用量バーを表示",
         "tray.quit": "終了",
         "tray.tooltip_base": "Claude 使用量",
         "tray.tooltip_logged_out": "ログアウト済み",
@@ -169,6 +172,7 @@ _TRANSLATIONS: Dict[str, Dict[str, str]] = {
     "zh-CN": {
         "tray.open": "打开",
         "tray.settings": "设置",
+        "tray.strip": "显示用量条",
         "tray.quit": "退出",
         "tray.tooltip_base": "Claude 用量",
         "tray.tooltip_logged_out": "已注销",

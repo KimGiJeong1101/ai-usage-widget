@@ -2,7 +2,7 @@
 
 # Claude Usage Widget
 
-**Your claude.ai session / weekly usage, one glance at the tray icon away — no window to open**
+**Your claude.ai session / weekly usage, one glance at the taskbar or menu bar away — no window to open**
 
 [![Latest Release](https://img.shields.io/github/v/release/KimGiJeong1101/claude-usage-widget?label=release&color=4a9eff&style=flat-square)](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/KimGiJeong1101/claude-usage-widget/release.yml?label=build&style=flat-square)](https://github.com/KimGiJeong1101/claude-usage-widget/actions/workflows/release.yml)
@@ -40,8 +40,8 @@
 <tr>
 <td width="33%" valign="top">
 
-### 📊 Live tray gauge
-Session (5-hour) usage always shows in the tray icon, with session and weekly % in the tooltip. One click opens a detail popup listing every limit — session, weekly, and per-model ones (e.g. Fable) — and you get a notification when any limit hits 80% or 90%.
+### 📊 Always-visible usage
+On Windows, a one-line strip (mini mode) reading "Session N% · Weekly N%" sits right above the taskbar. Drag it anywhere; turn it off and on with its × or the mini mode button in the popup. While it's off, the tray icon shows usage instead. On macOS, the menu bar icon shows session (5-hour) usage. Session and weekly % also appear in the tray tooltip. One click opens a detail popup listing every limit — session, weekly, and per-model ones (e.g. Fable) — and you get a notification when any limit hits 80% or 90%.
 
 </td>
 <td width="33%" valign="top">
@@ -81,7 +81,7 @@ On Windows 10 and later the popup is a glass window that softly blurs what's beh
 <td width="33%" valign="top">
 
 ### 🎨 5 tray icon styles
-Donut gauge / battery / bar / number / dual bars (session + weekly at once) — pick your favorite, switch anytime in Settings.
+Donut gauge / battery / bar / number / dual bars (session + weekly at once) — pick your favorite, switch anytime in Settings. On Windows the tray shows just the app logo while the one-line strip is on.
 
 </td>
 <td width="33%" valign="top">
@@ -224,14 +224,17 @@ A brief loading screen appears right after launch; the first time, a login windo
 
 | Action | Result |
 | --- | --- |
+| (Windows) Click the strip | Opens the usage popup, same as a left-click. Drag the strip to move it; it remembers the spot. Hover to reveal × and turn the strip off |
 | Left-click | Opens the usage popup: session/weekly usage %, reset times, forecast, and daily usage this week (appears near the tray icon, closes automatically when you click elsewhere or move the mouse away) |
+| (Windows) Mini mode button on the popup | Turns the one-line strip on or off; blue while it's on |
 | 📌 on the popup | Pin the popup open; a close button appears while pinned |
 | "Refresh" at the bottom of the popup | Refresh immediately; if it fails, it turns into a "Retry" button |
 | Gear at the bottom of the popup | Open the settings screen in the same window; it doesn't close when you click elsewhere |
 | Email under the popup title | Account info (name, email, organization) and switch account (re-login) / log out |
 | Bottom-right handle on the popup | Drag to resize |
 | Right-click → Open | Same as left-click — opens the usage popup. When logged out, it shows a log-in screen |
-| Right-click → Settings | Opens the usage popup on the settings screen: language, theme, tray icon style, (Windows) opacity, auto-refresh interval (pick from 10 sec to 60 min, or enter seconds), (Windows) launch at startup, limit reset alert |
+| Right-click → Settings | Opens the usage popup on the settings screen: language, theme, tray icon style (on Windows, shown while the strip is off), (Windows) opacity, auto-refresh interval (pick from 10 sec to 60 min, or enter seconds), (Windows) launch at startup, limit reset alert |
+| (Windows) Right-click → Show usage strip | Turns the one-line strip above the taskbar on or off |
 | Right-click → Current version: vX.Y.Z | Click to check for updates right there — a notification if you're current, an in-place update on Windows if not, or the download page otherwise |
 | Right-click → Quit | Fully exits the widget |
 
@@ -259,6 +262,7 @@ flowchart TB
     subgraph Proc["claude-usage-widget.exe (one Python process)"]
         Splash["Startup loading screen\n(pywebview)"]
         Tray["Tray icon\n(pystray)"]
+        Strip["(Windows) one-line strip\n(pywebview)"]
         Refresh["Background refresh thread\n(every N seconds)"]
         UpdateLoop["Update-check thread\n(every 6 hours)"]
         Popups["Usage popup\nusage · settings · account screens\n(pywebview)"]
@@ -284,6 +288,8 @@ flowchart TB
     Session --> Refresh
     Refresh -- "headless browser context" --> ClaudeAPI
     Refresh --> Tray
+    Refresh --> Strip
+    Strip -- "click" --> Popups
     Refresh -- "records each fetch" --> History
     History -- "forecast · daily usage" --> Popups
     UpdateLoop --> GitHub
@@ -448,13 +454,13 @@ different crash found in real use. More detail below.
 ```
 usage_widget/
 ├─ main.py              # Entry point — tray icon, background threads, menu callbacks
-├─ webui.py              # pywebview window creation/positioning/glass window/js_api bridge (usage popup · splash)
+├─ webui.py              # pywebview window creation/positioning/glass window/js_api bridge (usage popup · splash · one-line strip)
 ├─ fetcher.py            # Calls the claude.ai unofficial API (headless Playwright)
 ├─ auth.py               # First-time login (real Chrome) + saves the session cookie
 ├─ config.py             # Loads/saves settings (config.json)
 ├─ usage_history.py      # Stores usage history (SQLite) · forecast · daily usage
 ├─ i18n.py               # Tray/notification translation table (ko/en/ja/zh-CN)
-├─ tray_icon.py          # Renders the tray icon image (Pillow, 5 styles)
+├─ tray_icon.py          # Renders the tray icon image (Pillow, 5 styles · logo while the strip is on)
 ├─ self_update.py        # Downloads/stages/relaunches for auto-update
 ├─ update_check.py       # Checks the latest version via the GitHub Releases API
 ├─ single_instance.py    # Single-instance guard (local port binding)
@@ -464,6 +470,7 @@ usage_widget/
    ├─ web/               # Popup screens (HTML/CSS/JS)
    │  ├─ usage.html        # Usage popup (usage · settings · log-in screens, account menu)
    │  ├─ splash.html       # Startup loading screen
+   │  ├─ strip.html        # (Windows) one-line strip above the taskbar
    │  ├─ common.css / common.js    # Shared styling · resize grip · theme · glass strength
    │  └─ i18n.js                    # Popup-side translation table (separate from i18n.py, synced by hand)
    └─ fonts/             # Pretendard (bundled font)

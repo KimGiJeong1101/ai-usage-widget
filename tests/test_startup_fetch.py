@@ -129,6 +129,8 @@ def test_waiting_tray_shows_connecting_without_usage(monkeypatch, fresh_state):
     monkeypatch.setattr(main, "_latest_usage", None)
     opened = []
     monkeypatch.setattr(main, "show_usage_popup", lambda *a, **k: opened.append(1))
+    strips = []
+    monkeypatch.setattr(main, "update_strip", lambda state, on_click, on_close: strips.append(state))
     icon = _FakeIcon()
 
     main._update_icon(icon)
@@ -137,3 +139,4 @@ def test_waiting_tray_shows_connecting_without_usage(monkeypatch, fresh_state):
     assert main.i18n.t("tray.tooltip_connecting", main.Config.load().language) in icon.title
     assert len(icon.notifications) == 1
     assert opened == []
+    assert [s["state"] for s in strips] == ["connecting"]
