@@ -43,21 +43,44 @@
   .bar-fill { height: 100%; width: 0; border-radius: 3px; background: var(--severity, var(--accent)); transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease; }
   .row-reset { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .forecast { padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+  .forecast { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
   .forecast[hidden] { display: none; }
   .fc-tag { font-size: 11px; font-weight: 600; color: var(--orange); }
+  .fc-tag.calm { color: var(--muted); }
+  /* 세션 줄·주간 줄. 앞의 점 색: 주황 = 한도 도달 예상·다 씀, 초록 = 여유, 회색 = 모으는 중 */
+  .fc-line { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: baseline; }
+  .fc-line + .fc-line { padding-top: 10px; border-top: 1px solid var(--card-border); }
+  .fc-key { font-size: 11px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .fc-key::before { content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--muted); opacity: .7; }
+  .fc-line.warn .fc-key::before { background: var(--orange); opacity: 1; }
+  .fc-line.ok .fc-key::before { background: var(--green); opacity: 1; }
   .fc-main { font-size: 13px; font-weight: 600; }
-  .fc-sub { font-size: 11px; color: var(--muted); }
+  .fc-line.warn .fc-main { color: var(--orange); }
+  .fc-line.wait .fc-main { font-weight: 500; color: var(--muted); }
+  .fc-sub { grid-column: 2; font-size: 11px; color: var(--muted); }
+  .fc-sub[hidden], .fc-count[hidden] { display: none; }
+  /* 문구가 막대 옆에 안 들어가는 언어(영·일·중)에서는 막대 아래 줄로 내린다. */
+  .fc-count { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; font-size: 11px; }
+  .fc-pips { display: inline-flex; gap: 3px; flex: none; }
+  .fc-pips i { width: 14px; height: 6px; border-radius: 3px; background: var(--accent); }
 
   .chart { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
   .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 500; }
   .chart-head .unit { font-size: 11px; font-weight: 400; color: var(--muted); }
-  .bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: end; height: 64px; }
-  .bars div { border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--accent) 28%, transparent); min-height: 2px; }
-  .bars div.today { background: var(--accent); }
+  /* 하루 = 세로 칸 하나(막대 + 요일). 마우스를 칸 어디에 올려도 그날 설명이 뜨게,
+     칸 사이 간격 대신 칸 안쪽 여백(좌우 4px)을 두고 바깥을 4px 넓혀 막대 폭은 그대로 둔다. */
+  .daily { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin: 0 -4px; }
+  .day-col { display: flex; flex-direction: column; gap: 8px; padding: 0 4px; }
+  .bar-slot { height: 64px; display: flex; align-items: flex-end; }
+  .bar { width: 100%; border-radius: 4px 4px 2px 2px; background: color-mix(in srgb, var(--accent) 28%, transparent); min-height: 2px;
+    transition: background 0.15s ease, filter 0.15s ease, border-color 0.15s ease; }
+  .bar.today { background: var(--accent); }
   /* 기록이 없는 날: 0%처럼 보이지 않게 점선 칸으로 둔다. */
-  .bars div.none { background: transparent; border: 1px dashed var(--card-border); height: 6px; }
-  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; text-align: center; font-size: 11px; color: var(--muted); }
+  .bar.none { background: transparent; border: 1px dashed var(--card-border); height: 6px; }
+  .day-col:hover .bar { background: var(--accent); }
+  .day-col:hover .bar.today { filter: brightness(1.18); }
+  .day-col:hover .bar.none { background: transparent; border-color: var(--muted); }
+  .day-label { text-align: center; font-size: 11px; color: var(--muted); }
   .chart-note { font-size: 11px; color: var(--muted); line-height: 1.5; }
   .chart-note.failed { color: var(--orange); }
   .chart-note[hidden] { display: none; }
@@ -195,14 +218,22 @@
       <div class="rings" id="rings"></div>
       <div class="rows card" id="rows"></div>
       <div class="forecast card" id="forecast" hidden>
-        <span class="fc-tag" data-i18n="usage.forecast_label">예상</span>
-        <span class="fc-main" id="fc-main"></span>
-        <span class="fc-sub" id="fc-sub"></span>
+        <span class="fc-tag" id="fc-tag" data-i18n="usage.forecast_label">예상</span>
+        <div class="fc-line" id="fc-session">
+          <span class="fc-key" data-i18n="usage.fc_session">세션</span>
+          <span class="fc-main"></span>
+          <span class="fc-sub"></span>
+        </div>
+        <div class="fc-line" id="fc-weekly">
+          <span class="fc-key" data-i18n="usage.fc_weekly">주간</span>
+          <span class="fc-main"></span>
+          <span class="fc-sub"></span>
+          <span class="fc-count" id="fc-count"><span class="fc-pips" id="fc-pips"></span><span id="fc-count-text"></span></span>
+        </div>
       </div>
       <div class="chart card" id="chart">
         <div class="chart-head"><span data-i18n="usage.daily_title">이번 주 하루별 사용량</span><span class="unit" data-i18n="usage.daily_unit">주간 한도 대비 %p</span></div>
-        <div class="bars" id="bars"></div>
-        <div class="days" id="days"></div>
+        <div class="daily" id="daily"></div>
         <div class="chart-note" id="chart-note" hidden></div>
       </div>
     </div>
@@ -469,53 +500,135 @@
     return h ? i18nFormat(lang, "duration.hm", { hours: h, minutes: m }) : i18nFormat(lang, "duration.m", { minutes: m });
   }
 
-  // 예측·하루별 막대. 기록이 부족하면 가짜 값을 보여 주지 않는다: 예측은 칸을
-  // 숨기고, 막대는 기록 없는 날을 점선으로 두고 "모으는 중" 안내를 띄운다.
-  function paintHistory(history) {
-    const forecastEl = document.getElementById("forecast");
-    const wasHidden = forecastEl.hidden;
-    const fc = history.forecast;
-    forecastEl.hidden = !fc;
-    if (fc) {
-      document.getElementById("fc-main").textContent = i18nFormat(lang, "usage.forecast", { time: timeText(fc.reach_at), label: fc.label });
-      const sub = document.getElementById("fc-sub");
-      sub.hidden = fc.resets_at == null;
-      if (fc.resets_at != null) {
-        sub.textContent = i18nFormat(lang, "usage.forecast_sub", {
-          reset: timeText(fc.resets_at),
-          blocked: durationText(fc.blocked_minutes || 0),
-        });
+  // 하루가 넘는 시간(주간 한도에서 못 쓰는 시간 등)은 "1일 10시간"으로 쓴다.
+  function longDurationText(minutes) {
+    if (minutes < 24 * 60) return durationText(minutes);
+    return i18nFormat(lang, "duration.dh", { days: Math.floor(minutes / 1440), hours: Math.floor((minutes % 1440) / 60) });
+  }
+
+  // 오늘이 아니면 요일을 붙인다(주간 예측은 며칠 뒤일 수 있다).
+  function whenText(ms) {
+    const d = new Date(ms);
+    if (d.toDateString() === new Date().toDateString()) return timeText(ms);
+    return `${d.toLocaleDateString(locale(), { weekday: "short" })} ${timeText(ms)}`;
+  }
+
+  // 세션 줄 하나 또는 주간 줄 하나를 상황(usage_history.Outlook)에 맞게 채운다.
+  function paintOutlookLine(el, o) {
+    const main = el.querySelector(".fc-main");
+    const sub = el.querySelector(".fc-sub");
+    let subText = null;
+    if (o.state === "reach") {
+      main.textContent = i18nFormat(lang, "usage.forecast", { time: whenText(o.reach_at) });
+      if (o.resets_at != null) {
+        subText = i18nFormat(lang, "usage.forecast_sub", { reset: whenText(o.resets_at), blocked: longDurationText(o.blocked_minutes || 0) });
       }
+    } else if (o.state === "full") {
+      main.textContent = i18nText(lang, "usage.fc_full");
+      if (o.resets_at != null) {
+        const left = Math.max(Math.round((o.resets_at - Date.now()) / 60000), 0);
+        subText = i18nFormat(lang, "usage.fc_full_sub", { reset: whenText(o.resets_at), left: longDurationText(left) });
+      }
+    } else if (o.state === "safe" || o.state === "idle") {
+      main.textContent = o.state === "safe"
+        ? i18nFormat(lang, "usage.fc_safe", { percent: o.projected })
+        : i18nFormat(lang, "usage.fc_idle", { percent: o.percent });
+      if (o.resets_at != null) subText = i18nFormat(lang, "usage.fc_reset", { reset: whenText(o.resets_at) });
+    } else {
+      main.textContent = i18nText(lang, "usage.fc_wait");
+      subText = i18nText(lang, "usage.fc_wait_sub");
     }
+    sub.hidden = subText == null;
+    sub.textContent = subText || "";
+    const tone = o.state === "reach" || o.state === "full" ? "warn" : o.state === "wait" ? "wait" : "ok";
+    el.className = `fc-line ${tone}`;
+    return tone;
+  }
+
+  // "꽉 찬 5시간 세션 기준 약 N번 더". 10번 미만은 소수 첫째 자리, 막대는 최대 10칸.
+  function paintSessionsLeft(left, weeklyState) {
+    const countEl = document.getElementById("fc-count");
+    const pipsEl = document.getElementById("fc-pips");
+    const textEl = document.getElementById("fc-count-text");
+    // 주간을 이미 다 썼으면 남은 세션 이야기는 뜻이 없다.
+    countEl.hidden = weeklyState === "full";
+    if (left == null) {
+      pipsEl.replaceChildren();
+      textEl.textContent = i18nText(lang, "usage.fc_sessions_wait");
+      return;
+    }
+    const shown = Math.min(left, 10);
+    const pips = [];
+    for (let i = 0; i < Math.ceil(shown); i++) {
+      const pip = document.createElement("i");
+      const fill = Math.min(shown - i, 1);
+      if (fill < 1) pip.style.background = `linear-gradient(90deg, var(--accent) ${Math.round(fill * 100)}%, var(--track) ${Math.round(fill * 100)}%)`;
+      pips.push(pip);
+    }
+    pipsEl.replaceChildren(...pips);
+    const count = left < 10 ? String(Math.round(left * 10) / 10) : String(Math.round(left));
+    textEl.textContent = i18nFormat(lang, "usage.fc_sessions_left", { count });
+  }
+
+  // 예측 칸. 기록을 읽지 못했을 때(outlook 없음)만 숨기고, 나머지는 상황 문구로 늘 보인다.
+  // 줄 구성(보조 줄·남은 세션 줄이 보이는지)이 바뀌면 true를 돌려 창 높이를 다시 맞추게 한다.
+  let forecastShape = null;
+  let lastHistory = null;
+  function paintForecast(history) {
+    const forecastEl = document.getElementById("forecast");
+    const o = history.outlook;
+    forecastEl.hidden = !o;
+    if (o) {
+      const tones = [paintOutlookLine(document.getElementById("fc-session"), o.session),
+        paintOutlookLine(document.getElementById("fc-weekly"), o.weekly)];
+      paintSessionsLeft(history.sessions_left, o.weekly.state);
+      document.getElementById("fc-tag").classList.toggle("calm", !tones.includes("warn"));
+    }
+    const shape = forecastEl.hidden ? "hidden"
+      : [...forecastEl.querySelectorAll(".fc-sub, .fc-count")].map((e) => (e.hidden ? 0 : 1)).join("");
+    const changed = shape !== forecastShape;
+    forecastShape = shape;
+    return changed;
+  }
+
+  // 예측·하루별 막대. 기록이 부족하면 가짜 값을 보여 주지 않는다: 예측은 "모으는
+  // 중" 문구를 쓰고, 막대는 기록 없는 날을 점선으로 두고 "모으는 중" 안내를 띄운다.
+  function paintHistory(history) {
+    lastHistory = history;
+    const forecastChanged = paintForecast(history);
 
     const daily = history.daily || [];
     const values = daily.map((d) => d.value).filter((v) => v != null);
     const max = Math.max(10, ...values);
-    const barsEl = document.getElementById("bars");
-    const daysEl = document.getElementById("days");
-    barsEl.replaceChildren(
+    document.getElementById("daily").replaceChildren(
       ...daily.map((d, i) => {
-        const bar = document.createElement("div");
-        if (d.value == null) {
-          bar.className = "none";
-        } else {
-          bar.style.height = `${Math.max(2, Math.round((d.value / max) * 64))}px`;
-          if (i === daily.length - 1) bar.className = "today";
-          bar.title = `${d.value}%p`;
-        }
-        return bar;
-      }),
-    );
-    daysEl.replaceChildren(
-      ...daily.map((d, i) => {
-        const span = document.createElement("span");
-        if (i === daily.length - 1) {
-          span.textContent = i18nText(lang, "usage.today");
+        const isToday = i === daily.length - 1;
+        let name;
+        if (isToday) {
+          name = i18nText(lang, "usage.today");
         } else {
           const [y, m, day] = d.date.split("-").map(Number);
-          span.textContent = new Date(y, m - 1, day).toLocaleDateString(locale(), { weekday: "short" });
+          name = new Date(y, m - 1, day).toLocaleDateString(locale(), { weekday: "short" });
         }
-        return span;
+        const bar = document.createElement("div");
+        bar.className = "bar";
+        if (d.value == null) {
+          bar.classList.add("none");
+        } else {
+          bar.style.height = `${Math.max(2, Math.round((d.value / max) * 64))}px`;
+          if (isToday) bar.classList.add("today");
+        }
+        const slot = document.createElement("div");
+        slot.className = "bar-slot";
+        slot.append(bar);
+        const label = document.createElement("span");
+        label.className = "day-label";
+        label.textContent = name;
+        const col = document.createElement("div");
+        col.className = "day-col";
+        col.title = `${name} · ${d.value == null ? i18nText(lang, "usage.daily_none") : `${d.value}%p`}`;
+        col.append(slot, label);
+        return col;
       }),
     );
     const note = document.getElementById("chart-note");
@@ -526,7 +639,7 @@
       note.textContent = i18nText(lang, "usage.daily_empty");
     }
     note.hidden = !history.history_failed && values.length > 0;
-    return wasHidden !== forecastEl.hidden;
+    return forecastChanged;
   }
 
   function paint(data, animate) {
@@ -573,6 +686,8 @@
   setInterval(() => {
     paintResetTexts();
     paintFoot();
+    // "한도를 다 썼어요"의 남은 시간처럼 지금 시각에 따라 바뀌는 예측 문구도 다시 쓴다.
+    if (lastHistory && paintForecast(lastHistory)) scheduleFit();
   }, 30000);
 
   async function refreshNow() {

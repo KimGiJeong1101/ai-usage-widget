@@ -47,7 +47,7 @@ Session (5-hour) usage always shows in the tray icon, with session and weekly % 
 <td width="33%" valign="top">
 
 ### 📈 Forecast · this week's usage
-Shows roughly when you'll hit the limit at your current pace, plus bars for each day this week. It's computed from history recorded while the app runs; when there isn't enough yet, it says it's still collecting instead of showing made-up numbers.
+For the session and weekly limits, shows roughly when you'll hit the limit at your current pace (or where you'll be at reset if you won't), how many more full 5-hour sessions your weekly limit allows, and bars for each day this week. It's computed from history recorded while the app runs; when there isn't enough yet, it says it's still collecting instead of showing made-up numbers.
 
 </td>
 <td width="33%" valign="top">
@@ -368,10 +368,13 @@ different crash found in real use. More detail below.
   the entire window (text included) via `WS_EX_LAYERED` + `SetLayeredWindowAttributes`.
 - The forecast and daily usage come from history stored in a local SQLite file
   (`usage_history.sqlite3`, kept for 8 days) every time usage is fetched. The
-  forecast is when the session (5-hour) limit would reach 100% if it keeps rising
-  at its pace over the last 60 minutes; it's hidden when there's less than 10
-  minutes of history, usage isn't rising, or the limit won't be reached before it
-  resets. The reset alert fires when a limit that was at 80% or more drops by 20
+  forecast is when a limit would reach 100% if it keeps rising at its recent pace
+  (last 60 minutes for the session, last 24 hours for weekly); if it won't before
+  the reset, the expected percentage at reset is shown instead. With less than 10
+  minutes (session) or 1 hour (weekly) of history it says it's still measuring.
+  "Sessions left" uses how much the weekly limit rose during past sessions where
+  the session went up 10 points or more (an average across models), and appears
+  once there are 3 such sessions. The reset alert fires when a limit that was at 80% or more drops by 20
   points or more (treated as a reset).
 - Update checks compare the running version against the latest GitHub Releases
   tag, so no separate update server is needed. The tray menu's "current version"

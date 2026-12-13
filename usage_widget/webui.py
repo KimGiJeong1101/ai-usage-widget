@@ -36,7 +36,7 @@ from usage_widget.config import DEFAULT_THEME, THEMES, Config
 from usage_widget.fetcher import AccountInfo, LimitInfo, UsageData
 from usage_widget.paths import usage_history_path
 from usage_widget.tray_icon import DEFAULT_STYLE, STYLES, build_icon_image
-from usage_widget.usage_history import UsageHistory
+from usage_widget.usage_history import Outlook, UsageHistory
 
 _ASSET_DIR = Path(__file__).parent / "assets" / "web"
 _IS_WINDOWS = sys.platform == "win32"
@@ -719,27 +719,33 @@ def _ms(value: Optional[datetime]) -> Optional[int]:
     return int(value.timestamp() * 1000) if value else None
 
 
-def _history_to_dict(lang: str, history_error: Optional[str]) -> dict:
+def _outlook_to_dict(outlook: Outlook) -> dict:
+    return {
+        "state": outlook.state,
+        "percent": outlook.percent,
+        "projected": outlook.projected,
+        "reach_at": _ms(outlook.reach_at),
+        "resets_at": _ms(outlook.resets_at),
+        "blocked_minutes": int(outlook.blocked.total_seconds() // 60) if outlook.blocked else None,
+    }
+
+
+def _history_to_dict(history_error: Optional[str]) -> dict:
     """사용량 팝업의 "예상" 칸과 하루별 막대에 쓸 값. 기록을 읽지 못했거나
     마지막 저장이 실패했으면 history_failed를 켜서, 화면이 "아직 기록이
     없음"과 "기록에 문제가 있음"을 구분해 보여 줄 수 있게 한다."""
     try:
         history = UsageHistory(usage_history_path())
-        forecast = history.forecast("session")
+        session = history.outlook("session")
+        weekly = history.outlook("weekly_all")
+        sessions_left = history.sessions_left()
         daily = history.daily_usage("weekly_all")
     except Exception:
-        return {"history_failed": True, "forecast": None, "daily": []}
-    forecast_dict = None
-    if forecast is not None:
-        forecast_dict = {
-            "label": i18n.t("limit.session", lang),
-            "reach_at": _ms(forecast.reach_at),
-            "resets_at": _ms(forecast.resets_at),
-            "blocked_minutes": int(forecast.blocked.total_seconds() // 60) if forecast.blocked else None,
-        }
+        return {"history_failed": True, "outlook": None, "sessions_left": None, "daily": []}
     return {
         "history_failed": history_error is not None,
-        "forecast": forecast_dict,
+        "outlook": {"session": _outlook_to_dict(session), "weekly": _outlook_to_dict(weekly)},
+        "sessions_left": sessions_left,
         "daily": [{"date": day.isoformat(), "value": value} for day, value in daily],
     }
 
@@ -776,12 +782,13 @@ def _usage_to_dict(usage: UsageData, lang: str, history: Optional[dict] = None) 
 # usage.html의 fitWindowToContent()가 실제 내용 높이를 재서 맞춘다 -- 여기
 # 값은 "처음 뜰 때 크게 움찔거리지 않을 만큼 가까운 출발점"이면 충분하다.
 # 세션·주간(전체)은 원형 게이지 두 개로 한 줄에 그리고, 나머지 한도(모델 전용
-# 주간 등)만 막대 줄로 쌓는다. BASE는 헤더 + 게이지 카드 + 하루별 막대 카드 +
-# 아래 줄, ROW는 모델별 한도 카드 안의 줄 하나다(2026-12-10 카드 구성으로 바꾸며
-# 다시 잼: 모델별 한도 0개 394, 1개 479, 2개 549 -- 흔한 1개 구성에 딱 맞춘다).
-# "예상" 칸은 있을 때만 생기므로 여기서는 빼고, fitWindowToContent()가 맞춘다.
+# 주간 등)만 막대 줄로 쌓는다. BASE는 헤더 + 게이지 카드 + "예상" 카드 + 하루별
+# 막대 카드 + 아래 줄, ROW는 모델별 한도 카드 안의 줄 하나다(2026-12-10 카드
+# 구성으로 바꾸며 다시 잼: 모델별 한도 0개 394, 1개 479, 2개 549. 2026-12-13
+# "예상" 카드를 늘 보이게 하며 그 카드 149 + 간격 10을 더함 -- 흔한 1개 구성에
+# 딱 맞춘다). 기록을 못 읽어 "예상" 카드가 숨으면 fitWindowToContent()가 줄인다.
 _USAGE_POPUP_RING_COUNT = 2
-_USAGE_POPUP_BASE_HEIGHT = 410
+_USAGE_POPUP_BASE_HEIGHT = 568
 _USAGE_POPUP_ROW_HEIGHT = 70
 
 
@@ -863,7 +870,7 @@ class _UsageApi:
         }
         # 로그아웃 상태나 시작 연결을 기다리는 중이면 보여 줄 사용량이 없다.
         if self._usage is not None and not self._logged_out:
-            data.update(_usage_to_dict(self._usage, self._lang, _history_to_dict(self._lang, self._history_error)))
+            data.update(_usage_to_dict(self._usage, self._lang, _history_to_dict(self._history_error)))
         return data
 
     def save_settings(self, payload: dict) -> Optional[dict]:
@@ -881,7 +888,7 @@ class _UsageApi:
         _usage_popup_lang = new_lang
         if self._usage is None or self._logged_out:
             return None
-        return _usage_to_dict(self._usage, new_lang, _history_to_dict(new_lang, self._history_error))
+        return _usage_to_dict(self._usage, new_lang, _history_to_dict(self._history_error))
 
     def switch_account(self) -> None:
         """계정 변경(로그아웃 상태에서는 로그인). 저장된 세션을 지우고 로그인
@@ -1016,7 +1023,7 @@ def push_usage_update(usage: UsageData, history_error: Optional[str] = None) -> 
     if window is None:
         return
     lang = _usage_popup_lang
-    data = json.dumps(_usage_to_dict(usage, lang, _history_to_dict(lang, history_error)))
+    data = json.dumps(_usage_to_dict(usage, lang, _history_to_dict(history_error)))
     try:
         window.evaluate_js(f"window.__pushUsage && window.__pushUsage({data})")
     except Exception:

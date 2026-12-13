@@ -10,6 +10,7 @@ Chromium이 필요하다: playwright install chromium
 """
 
 import json
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -90,7 +91,14 @@ def open_page(browser):
         page.close()
 
 
-NO_HISTORY = {"history_failed": False, "forecast": None, "daily": _daily([None] * 7)}
+def _outlook(state, **extra):
+    base = {"state": state, "percent": None, "projected": None, "reach_at": None, "resets_at": None, "blocked_minutes": None}
+    base.update(extra)
+    return base
+
+
+WAITING = {"session": _outlook("wait"), "weekly": _outlook("wait")}
+NO_HISTORY = {"history_failed": False, "outlook": WAITING, "sessions_left": None, "daily": _daily([None] * 7)}
 
 
 def test_session_and_weekly_are_rings_others_are_rows(open_page):
@@ -102,34 +110,89 @@ def test_session_and_weekly_are_rings_others_are_rows(open_page):
 
 def test_no_history_shows_collecting_note_not_zero_bars(open_page):
     page = open_page(_initial(NO_HISTORY))
-    assert not page.locator("#forecast").is_visible(), "예측할 기록이 없는데 예상 칸이 보인다"
-    assert page.locator("#bars .none").count() == 7, "기록 없는 날이 점선 칸이 아니다"
+    # 예측 칸은 숨기지 않고 "재는 중" 문구로 보인다. 숫자를 지어내지 않는다.
+    assert page.locator("#forecast").is_visible()
+    assert "속도를 재는 중" in page.locator("#fc-session .fc-main").inner_text()
+    assert "wait" in page.locator("#fc-weekly").get_attribute("class")
+    assert "세션 3번 치 기록이 모이면" in page.locator("#fc-count").inner_text()
+    assert "calm" in page.locator("#fc-tag").get_attribute("class"), "도달 예상이 없는데 예상 글자가 주황이다"
+    assert page.locator("#daily .bar.none").count() == 7, "기록 없는 날이 점선 칸이 아니다"
     note = page.locator("#chart-note")
     assert note.is_visible() and "모으는 중" in note.inner_text()
 
 
-def test_forecast_and_daily_bars(open_page):
+def test_forecast_lines_and_daily_bars(open_page):
     history = {
         "history_failed": False,
-        "forecast": {"label": "세션 (5시간)", "reach_at": 0, "resets_at": 0, "blocked_minutes": 30},
+        "outlook": {
+            "session": _outlook("reach", percent=64, reach_at=0, resets_at=0, blocked_minutes=30),
+            "weekly": _outlook("safe", percent=40, projected=61, resets_at=0),
+        },
+        "sessions_left": 3.64,
         "daily": _daily([12, None, 6, 52, 64, 58, 47]),
     }
     page = open_page(_initial(history))
     assert page.locator("#forecast").is_visible()
-    assert "세션 (5시간) 한도 도달" in page.locator("#fc-main").inner_text()
-    assert "약 30분 동안 못 씀" in page.locator("#fc-sub").inner_text()
-    assert page.locator("#bars .none").count() == 1
-    assert page.locator("#bars .today").count() == 1
-    assert page.locator(".days span").last.inner_text() == "오늘"
+    assert "한도 도달" in page.locator("#fc-session .fc-main").inner_text()
+    assert "약 30분 동안 못 씀" in page.locator("#fc-session .fc-sub").inner_text()
+    assert "warn" in page.locator("#fc-session").get_attribute("class")
+    assert "리셋 때 약 61% · 여유 있음" in page.locator("#fc-weekly .fc-main").inner_text()
+    assert "ok" in page.locator("#fc-weekly").get_attribute("class")
+    assert "calm" not in page.locator("#fc-tag").get_attribute("class")
+    # 3.64번 -> "약 3.6번", 막대는 꽉 찬 3칸 + 일부 찬 1칸
+    assert "약 3.6번 더" in page.locator("#fc-count").inner_text()
+    assert page.locator("#fc-pips i").count() == 4
+    assert page.locator("#daily .bar.none").count() == 1
+    assert page.locator("#daily .bar.today").count() == 1
+    assert page.locator(".day-label").last.inner_text() == "오늘"
     assert not page.locator("#chart-note").is_visible()
 
 
+def test_daily_column_tooltip_and_hover(open_page):
+    # 거의 안 쓴 날은 막대가 2px뿐이라, 설명(title)과 색 변화가 그날 칸 전체에 걸려 있어야 한다.
+    history = {**NO_HISTORY, "daily": _daily([1, None, 6, 52, 64, 58, 47])}
+    page = open_page(_initial(history))
+    cols = page.locator("#daily .day-col")
+    assert [cols.nth(i).get_attribute("title") for i in (0, 1, 6)] == ["금 · 1%p", "토 · 기록 없음", "오늘 · 47%p"]
+    bg = "el => getComputedStyle(el).backgroundColor"
+    first_bar = cols.nth(0).locator(".bar")
+    before = first_bar.evaluate(bg)
+    # 막대가 아니라 칸 맨 위 빈 곳에 마우스를 올린다.
+    cols.nth(0).hover(position={"x": 5, "y": 2})
+    page.wait_for_timeout(300)  # 색 바뀌는 효과(0.15초)가 끝날 때까지
+    after = first_bar.evaluate(bg)
+    assert after != before, "칸에 마우스를 올렸는데 막대 색이 그대로다"
+    assert after == cols.nth(6).locator(".bar").evaluate(bg), "올린 칸의 막대가 오늘 막대처럼 진해지지 않았다"
+
+
+def test_forecast_full_and_idle_states(open_page):
+    # 리셋까지 남은 시간은 화면이 지금 시각 기준으로 계산한다: 72분 뒤 리셋 -> "1시간 12분 남음"
+    resets_at = int(time.time() * 1000) + 72 * 60000
+    history = {
+        "history_failed": False,
+        "outlook": {"session": _outlook("full", percent=100, resets_at=resets_at),
+                    "weekly": _outlook("full", percent=100)},
+        "sessions_left": 2.0,
+        "daily": _daily([None] * 7),
+    }
+    page = open_page(_initial(history))
+    assert "한도를 다 썼어요" in page.locator("#fc-session .fc-main").inner_text()
+    assert "1시간 12분 남음" in page.locator("#fc-session .fc-sub").inner_text()
+    assert not page.locator("#fc-count").is_visible(), "주간을 다 썼는데 남은 세션 수를 보인다"
+
+    idle = {**history, "outlook": {"session": _outlook("idle", percent=64), "weekly": _outlook("full", percent=100)}}
+    page = open_page(_initial(idle))
+    assert "최근에 안 씀 · 64% 그대로" in page.locator("#fc-session .fc-main").inner_text()
+    assert "ok" in page.locator("#fc-session").get_attribute("class")
+
+
 def test_history_failure_is_shown_differently_from_empty(open_page):
-    page = open_page(_initial({"history_failed": True, "forecast": None, "daily": []}))
+    page = open_page(_initial({"history_failed": True, "outlook": None, "sessions_left": None, "daily": []}))
     note = page.locator("#chart-note")
     assert note.is_visible()
     assert "저장하지 못했어요" in note.inner_text()
     assert "failed" in note.get_attribute("class")
+    assert not page.locator("#forecast").is_visible(), "기록을 못 읽었는데 예측 칸이 보인다"
 
 
 def test_refresh_failure_shows_retry_and_recovers(open_page):
@@ -148,7 +211,7 @@ def test_refresh_failure_shows_retry_and_recovers(open_page):
     page.wait_for_function("!document.getElementById('foot').classList.contains('failed')")
     assert "방금 전 갱신" in page.locator("#foot-text").inner_text()
     # 수동 새로고침 결과에는 기록이 없으므로, 그 전에 받은 막대가 지워지면 안 된다.
-    assert page.locator("#bars .none").count() == 7
+    assert page.locator("#daily .bar.none").count() == 7
 
 
 def test_opened_after_failed_refresh_shows_failure(open_page):

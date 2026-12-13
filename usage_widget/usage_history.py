@@ -26,6 +26,13 @@ RETENTION = timedelta(days=8)
 FORECAST_LOOKBACK = timedelta(minutes=60)
 # 기록이 이보다 짧은 구간뿐이면 속도를 믿을 수 없어서 예측하지 않는다.
 FORECAST_MIN_SPAN = timedelta(minutes=10)
+# 주간 한도는 퍼센트가 천천히 올라서 1시간으로 재면 숫자가 크게 튄다. 하루 치로 잰다.
+WEEKLY_LOOKBACK = timedelta(hours=24)
+WEEKLY_MIN_SPAN = timedelta(hours=1)
+# "세션 몇 번 더"는 세션이 이만큼 이상 오른 세션이 이 횟수 이상 쌓였을 때만 계산한다.
+# 조금 쓰고 만 세션까지 세면 비율이 정수 퍼센트 오차에 휘둘린다.
+SESSION_MIN_GAIN = 10
+SESSIONS_NEEDED = 3
 # API가 주는 리셋 시각은 요청마다 조금씩 흔들린다(main.py의 _limit_alert_levels
 # 설명 참고). 이 차이 안이면 같은 한도 구간으로 본다.
 _SAME_WINDOW_TOLERANCE = timedelta(minutes=5)
@@ -43,13 +50,23 @@ CREATE INDEX IF NOT EXISTS samples_kind_ts ON samples (kind, ts);
 
 
 @dataclass
-class Forecast:
-    """지금 속도로 계속 쓰면 reach_at에 한도(100%)에 닿는다는 예측.
-    blocked는 그 뒤 리셋까지 못 쓰는 시간이다(리셋 시각을 모르면 None)."""
+class Outlook:
+    """한 한도의 "지금 속도라면" 상황. state는 다음 중 하나다.
 
-    reach_at: datetime
-    resets_at: Optional[datetime]
-    blocked: Optional[timedelta]
+    - "full": 이미 100%
+    - "reach": 지금 속도로 계속 쓰면 reach_at에 100%에 닿는다. blocked는 그 뒤
+      리셋까지 못 쓰는 시간(리셋 시각을 모르면 None)
+    - "safe": 리셋 전에는 안 닿는다. projected는 리셋 때 예상 퍼센트
+    - "idle": 최근에 오르지 않았다
+    - "wait": 기록이 모자라 속도를 모른다
+    """
+
+    state: str
+    percent: Optional[int] = None
+    resets_at: Optional[datetime] = None
+    reach_at: Optional[datetime] = None
+    blocked: Optional[timedelta] = None
+    projected: Optional[int] = None
 
 
 def _parse(value: Optional[str]) -> Optional[datetime]:
@@ -96,31 +113,78 @@ class UsageHistory:
         finally:
             conn.close()
 
-    def forecast(self, kind: str = "session", model: Optional[str] = None,
-                 now: Optional[datetime] = None) -> Optional[Forecast]:
-        """최근 기록의 속도로 한도 도달 시각을 예측한다. 예측할 수 없으면 None:
-        기록이 부족할 때, 사용량이 늘지 않았을 때, 이미 100%일 때,
-        리셋 전에는 한도에 닿지 않을 때."""
+    def outlook(self, kind: str = "session", model: Optional[str] = None,
+                now: Optional[datetime] = None) -> Outlook:
+        """최근 기록의 속도로 한도 상황을 예측한다(Outlook 설명 참고).
+        세션은 최근 1시간, 주간은 최근 24시간의 속도를 쓴다."""
         now = now or datetime.now()
-        samples = self._samples(kind, model, now - FORECAST_LOOKBACK)
+        lookback, min_span = (FORECAST_LOOKBACK, FORECAST_MIN_SPAN) if kind == "session" \
+            else (WEEKLY_LOOKBACK, WEEKLY_MIN_SPAN)
+        samples = self._samples(kind, model, now - lookback)
         if not samples:
-            return None
+            return Outlook("wait")
         last_ts, last_pct, last_resets = samples[-1]
+        if last_pct >= 100:
+            return Outlook("full", last_pct, last_resets)
         # 리셋을 사이에 둔 기록이 섞이면 속도가 음수나 엉뚱한 값이 되므로,
         # 마지막 기록과 같은 한도 구간의 기록만 쓴다.
         window = [s for s in samples if _same_window(s[2], last_resets)]
         first_ts, first_pct, _ = window[0]
         span = last_ts - first_ts
-        if span < FORECAST_MIN_SPAN or last_pct >= 100:
-            return None
+        if span < min_span:
+            return Outlook("wait", last_pct, last_resets)
         rate = (last_pct - first_pct) / span.total_seconds()  # 초당 퍼센트
         if rate <= 0:
-            return None
+            return Outlook("idle", last_pct, last_resets)
         reach_at = last_ts + timedelta(seconds=(100 - last_pct) / rate)
         if last_resets is not None and reach_at >= last_resets:
-            return None
+            projected = last_pct + rate * (last_resets - last_ts).total_seconds()
+            # 리셋 직전에 닿는 경우 반올림으로 100%가 되면 "여유"와 어긋나서 99에서 멈춘다.
+            return Outlook("safe", last_pct, last_resets, projected=min(99, round(projected)))
         blocked = last_resets - reach_at if last_resets is not None else None
-        return Forecast(reach_at=reach_at, resets_at=last_resets, blocked=blocked)
+        return Outlook("reach", last_pct, last_resets, reach_at=reach_at, blocked=blocked)
+
+    def sessions_left(self, now: Optional[datetime] = None) -> Optional[float]:
+        """지금 주간 한도로 5시간 세션을 꽉 채워(0→100%) 몇 번 더 쓸 수 있는지.
+
+        지난 세션들 동안 세션이 오른 양과 그 사이 주간(전체)이 오른 양의 비율로
+        "꽉 찬 세션 한 번 = 주간 몇 %p"를 구하고, 남은 주간 퍼센트를 그 값으로
+        나눈다. 쓰는 모델을 구분하지 못해 평균값이다. SESSION_MIN_GAIN 이상
+        오른 세션이 SESSIONS_NEEDED번 이상 쌓이기 전에는 None."""
+        now = now or datetime.now()
+        since = now - RETENTION
+        sessions = self._samples("session", None, since)
+        weekly = {ts: percent for ts, percent, _ in self._samples("weekly_all", None, since)}
+        if not sessions or not weekly:
+            return None
+        # 세션 기록을 리셋 구간별로 나눈다.
+        windows: List[List[Tuple[datetime, int]]] = []
+        last_resets = object()
+        for ts, percent, resets in sessions:
+            if not windows or not _same_window(resets, last_resets):
+                windows.append([])
+            windows[-1].append((ts, percent))
+            last_resets = resets
+        session_gain = weekly_gain = 0
+        counted = 0
+        for window in windows:
+            gain = window[-1][1] - window[0][1]
+            if gain < SESSION_MIN_GAIN:
+                continue
+            # 두 한도는 한 번에 같이 저장하므로 같은 시각의 주간 기록을 짝지을 수 있다.
+            paired = [weekly[ts] for ts, _ in window if ts in weekly]
+            w_gain = 0
+            for before, after in zip(paired, paired[1:]):
+                # 줄었으면 그 사이 주간이 리셋된 것이라 리셋 뒤 0%부터 다시 쓴 양을 더한다.
+                w_gain += after - before if after >= before else after
+            session_gain += gain
+            weekly_gain += w_gain
+            counted += 1
+        if counted < SESSIONS_NEEDED or weekly_gain <= 0:
+            return None
+        per_session = weekly_gain / session_gain * 100  # 꽉 찬 세션 한 번에 주간 몇 %p
+        latest_weekly = weekly[max(weekly)]
+        return max(0, 100 - latest_weekly) / per_session
 
     def daily_usage(self, kind: str = "weekly_all", model: Optional[str] = None, days: int = 7,
                     now: Optional[datetime] = None) -> List[Tuple[date, Optional[int]]]:
