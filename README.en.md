@@ -118,7 +118,7 @@ Your session stays signed in after that — no need to log in again even after a
 <td width="33%" valign="top">
 
 ### ⬆️ Update check
-The right-click menu always shows the current version; click it to check on the spot. If a new version exists, Windows applies it right there.
+The right-click menu always shows the current version; click it to check on the spot. If a new version exists, Windows applies it right there. If it fails, you're told which step failed and why, and a log line is kept.
 
 </td>
 <td width="33%" valign="top">
@@ -254,8 +254,11 @@ A brief loading screen appears right after launch; the first time, a login windo
 On PCs with security software, such as work machines, the update check or the automatic update can be blocked.
 Updates trust the Windows certificate store (the Keychain on macOS) the same way your browser does, so if GitHub opens in your browser,
 updating usually works even when security software inspects HTTPS.
-When that happens, the notification says which step failed and the likely cause (HTTPS inspection, a firewall or proxy, antivirus),
+If an update still fails, the notification says which step failed and the likely cause (HTTPS inspection, a firewall or proxy, antivirus),
 and a failed automatic update opens the download page so you can grab the zip and replace the exe yourself.
+
+Using the OS certificate store started in v0.5.3. If updates were blocked by a certificate error on v0.5.2 or earlier,
+the automatic update still downloads the old way and stays blocked, so download v0.5.3 or later manually once and replace the exe.
 
 Each failure adds a line to the file below (the last 200 lines are kept). Please attach it when reporting a problem.
 
@@ -468,7 +471,9 @@ different crash found in real use. More detail below.
 - If an automatic update fails (a very old install, a network hiccup, etc.), the
   failure notification is followed by opening the GitHub Releases page
   automatically, so a failed automatic update still ends with manual download
-  one click away.
+  one click away. The notification names the failed step (download, save, or
+  starting the updater) and a cause category (certificate, blocked, network,
+  permission), and the same details go into `update.log`.
 
 </details>
 
@@ -486,8 +491,8 @@ usage_widget/
 ├─ usage_history.py      # Stores usage history (SQLite) · forecast · daily usage
 ├─ i18n.py               # Tray/notification translation table (ko/en/ja/zh-CN)
 ├─ tray_icon.py          # Renders the tray icon image (Pillow, 5 styles · logo while the strip is on)
-├─ self_update.py        # Downloads/stages/relaunches for auto-update
-├─ update_check.py       # Checks the latest version via the GitHub Releases API
+├─ self_update.py        # Downloads/stages/relaunches for auto-update, classifies failures, writes update.log
+├─ update_check.py       # Checks the latest version via the GitHub Releases API, HTTPS verification (truststore)
 ├─ single_instance.py    # Single-instance guard (local port binding)
 ├─ autostart.py          # Registers Windows launch-at-startup (registry)
 ├─ paths.py              # Per-OS local data folder paths

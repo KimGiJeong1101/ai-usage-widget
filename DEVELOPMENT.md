@@ -63,7 +63,7 @@ python -m usage_widget.main
 
 이 폴더 안 `session_state.json`(로그인 세션), `config.json`(갱신 주기/트레이 아이콘
 스타일 등), `usage_history.sqlite3`(소진 예측·하루별 사용량에 쓰는 사용량 기록, 8일
-보관)은 저장소 바깥, PC별 로컬 파일이라 git으로 옮겨지지 않습니다. 새 PC에서는
+보관), `update.log`(업데이트 확인·적용이 실패했을 때만 생기는 기록, 최근 200줄)는 저장소 바깥, PC별 로컬 파일이라 git으로 옮겨지지 않습니다. 새 PC에서는
 그냥 4번처럼 다시 로그인하면 됩니다.
 
 ## 6. 기획/진행 메모 (`notes/`)
