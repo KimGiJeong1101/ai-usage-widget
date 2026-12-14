@@ -517,16 +517,16 @@
     return i18nFormat(lang, "duration.dh", { days: Math.floor(minutes / 1440), hours: Math.floor((minutes % 1440) / 60) });
   }
 
-  // 오늘이 아니면 요일을 붙인다(주간 예측은 며칠 뒤일 수 있다). 내일은 요일 대신 "내일"로
-  // 쓴다 -- "화 오후 2:08"을 다음 주 화요일로 읽는 일이 있었다. 예측·리셋은 7일 안이라
-  // 모레부터는 요일만으로도 겹치지 않는다.
+  // 오늘이 아니면 요일을 붙인다(주간 예측은 며칠 뒤일 수 있다). 내일은 요일 대신 "내일"로,
+  // 모레부터는 "목(12/17)"처럼 날짜도 같이 쓴다 -- 요일만 보고 이번 주인지 다음 주인지
+  // 헷갈리는 일이 있었다(2026-12-14). 예측·리셋은 늘 7일 안이지만 읽는 사람은 그걸 모른다.
   function whenText(ms) {
     const d = new Date(ms);
     const today = new Date();
     if (d.toDateString() === today.toDateString()) return timeText(ms);
     const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
     if (d.toDateString() === tomorrow.toDateString()) return i18nFormat(lang, "usage.tomorrow", { time: timeText(ms) });
-    return `${d.toLocaleDateString(locale(), { weekday: "short" })} ${timeText(ms)}`;
+    return `${d.toLocaleDateString(locale(), { weekday: "short" })}(${d.getMonth() + 1}/${d.getDate()}) ${timeText(ms)}`;
   }
 
   // 리셋 전엔 한도에 안 닿아도 리셋 직전 예상이 이만큼 이상이면 남는 게 적어 "주의"로 알린다.

@@ -202,10 +202,10 @@ def _ms(dt):
     [
         (datetime(2026, 12, 14, 15, 30), "오후 3:30"),       # 오늘: 시각만
         (datetime(2026, 12, 15, 14, 8), "내일 오후 2:08"),   # 내일: 요일 대신 "내일"
-        (datetime(2026, 12, 17, 9, 0), "목 오전 9:00"),      # 모레 이후: 요일
+        (datetime(2026, 12, 17, 9, 0), "목(12/17) 오전 9:00"),  # 모레 이후: 요일과 날짜
     ],
 )
-def test_forecast_time_says_tomorrow_instead_of_weekday(browser, reach, expected_when):
+def test_forecast_time_says_tomorrow_or_weekday_with_date(browser, reach, expected_when):
     """2026-12-14 월요일에 "화 오후 2:08"을 다음 주 화요일로 읽는 일이 있었다."""
     history = {
         "history_failed": False,
@@ -225,7 +225,7 @@ def test_forecast_time_says_tomorrow_instead_of_weekday(browser, reach, expected
         page.evaluate("window.dispatchEvent(new Event('pywebviewready'))")
         page.wait_for_function("document.querySelectorAll('.ring').length > 0")
         assert page.locator("#fc-weekly .fc-main").inner_text() == f"이 속도면 {expected_when}쯤 한도 도달"
-        assert page.locator("#fc-weekly .fc-sub").inner_text().startswith("리셋은 월 오전 12:59")
+        assert page.locator("#fc-weekly .fc-sub").inner_text().startswith("리셋은 월(12/21) 오전 12:59")
     finally:
         page.close()
 
