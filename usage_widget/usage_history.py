@@ -26,9 +26,15 @@ RETENTION = timedelta(days=8)
 FORECAST_LOOKBACK = timedelta(minutes=60)
 # 기록이 이보다 짧은 구간뿐이면 속도를 믿을 수 없어서 예측하지 않는다.
 FORECAST_MIN_SPAN = timedelta(minutes=10)
-# 주간 한도는 퍼센트가 천천히 올라서 1시간으로 재면 숫자가 크게 튄다. 하루 치로 잰다.
-WEEKLY_LOOKBACK = timedelta(hours=24)
-WEEKLY_MIN_SPAN = timedelta(hours=1)
+# 주간 한도는 리셋 시각에 0%에서 시작해 7일 동안 간다(API 이름도 seven_day). 그래서
+# 속도를 "이번 주 시작부터 지금까지의 평균"으로 잰다. 최근 기록 구간으로 재면 PC가
+# 밤새 꺼져 있던 날, 출근 후 한 시간 동안의 속도를 밤낮없이 쓰는 것처럼 계산해서
+# 4% 쓴 아침에 "내일 한도 도달"이라고 했다(2026-12-14).
+WEEK_LENGTH = timedelta(days=7)
+# 주가 시작되고 이만큼 지나기 전에는 평균이 몇 시간 치뿐이라 크게 튀어서 예측하지 않는다.
+WEEKLY_MIN_ELAPSED = timedelta(hours=12)
+# 주간은 마지막 기록 하나만 쓰는데, 그 기록이 이보다 오래됐으면(앱이 꺼져 있었음) 믿지 않는다.
+WEEKLY_LATEST_WITHIN = timedelta(hours=24)
 # "세션 몇 번 더"는 세션이 이만큼 이상 오른 세션이 이 횟수 이상 쌓였을 때만 계산한다.
 # 조금 쓰고 만 세션까지 세면 비율이 정수 퍼센트 오차에 휘둘린다.
 SESSION_MIN_GAIN = 10
@@ -115,25 +121,33 @@ class UsageHistory:
 
     def outlook(self, kind: str = "session", model: Optional[str] = None,
                 now: Optional[datetime] = None) -> Outlook:
-        """최근 기록의 속도로 한도 상황을 예측한다(Outlook 설명 참고).
-        세션은 최근 1시간, 주간은 최근 24시간의 속도를 쓴다."""
+        """지금 속도로 한도 상황을 예측한다(Outlook 설명 참고).
+        세션은 최근 1시간 기록의 속도, 주간은 이번 주 시작부터의 평균 속도를 쓴다."""
         now = now or datetime.now()
-        lookback, min_span = (FORECAST_LOOKBACK, FORECAST_MIN_SPAN) if kind == "session" \
-            else (WEEKLY_LOOKBACK, WEEKLY_MIN_SPAN)
-        samples = self._samples(kind, model, now - lookback)
+        is_session = kind == "session"
+        samples = self._samples(kind, model, now - (FORECAST_LOOKBACK if is_session else WEEKLY_LATEST_WITHIN))
         if not samples:
             return Outlook("wait")
         last_ts, last_pct, last_resets = samples[-1]
         if last_pct >= 100:
             return Outlook("full", last_pct, last_resets)
-        # 리셋을 사이에 둔 기록이 섞이면 속도가 음수나 엉뚱한 값이 되므로,
-        # 마지막 기록과 같은 한도 구간의 기록만 쓴다.
-        window = [s for s in samples if _same_window(s[2], last_resets)]
-        first_ts, first_pct, _ = window[0]
-        span = last_ts - first_ts
-        if span < min_span:
-            return Outlook("wait", last_pct, last_resets)
-        rate = (last_pct - first_pct) / span.total_seconds()  # 초당 퍼센트
+        if is_session:
+            # 리셋을 사이에 둔 기록이 섞이면 속도가 음수나 엉뚱한 값이 되므로,
+            # 마지막 기록과 같은 한도 구간의 기록만 쓴다.
+            window = [s for s in samples if _same_window(s[2], last_resets)]
+            first_ts, first_pct, _ = window[0]
+            span = last_ts - first_ts
+            if span < FORECAST_MIN_SPAN:
+                return Outlook("wait", last_pct, last_resets)
+            rate = (last_pct - first_pct) / span.total_seconds()  # 초당 퍼센트
+        else:
+            # 리셋 시각을 모르거나 이미 지났으면(지난주 기록) 이번 주 시작을 알 수 없다.
+            if last_resets is None or last_resets <= now:
+                return Outlook("wait", last_pct, last_resets)
+            elapsed = last_ts - (last_resets - WEEK_LENGTH)
+            if elapsed < WEEKLY_MIN_ELAPSED:
+                return Outlook("wait", last_pct, last_resets)
+            rate = last_pct / elapsed.total_seconds()
         if rate <= 0:
             return Outlook("idle", last_pct, last_resets)
         reach_at = last_ts + timedelta(seconds=(100 - last_pct) / rate)

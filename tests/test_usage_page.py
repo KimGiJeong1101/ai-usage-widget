@@ -11,7 +11,7 @@ Chromium이 필요하다: playwright install chromium
 
 import json
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -190,6 +190,44 @@ def test_daily_column_tooltip_and_hover(open_page):
     after = first_bar.evaluate(bg)
     assert after != before, "칸에 마우스를 올렸는데 막대 색이 그대로다"
     assert after == cols.nth(6).locator(".bar").evaluate(bg), "올린 칸의 막대가 오늘 막대처럼 진해지지 않았다"
+
+
+def _ms(dt):
+    # 시간대 정보 없는 로컬 시각. 테스트 PC와 브라우저가 같은 시간대를 쓴다.
+    return int(dt.timestamp() * 1000)
+
+
+@pytest.mark.parametrize(
+    "reach, expected_when",
+    [
+        (datetime(2026, 12, 14, 15, 30), "오후 3:30"),       # 오늘: 시각만
+        (datetime(2026, 12, 15, 14, 8), "내일 오후 2:08"),   # 내일: 요일 대신 "내일"
+        (datetime(2026, 12, 17, 9, 0), "목 오전 9:00"),      # 모레 이후: 요일
+    ],
+)
+def test_forecast_time_says_tomorrow_instead_of_weekday(browser, reach, expected_when):
+    """2026-12-14 월요일에 "화 오후 2:08"을 다음 주 화요일로 읽는 일이 있었다."""
+    history = {
+        "history_failed": False,
+        "outlook": {
+            "session": _outlook("wait"),
+            "weekly": _outlook("reach", percent=40, reach_at=_ms(reach),
+                               resets_at=_ms(datetime(2026, 12, 21, 0, 59)), blocked_minutes=600),
+        },
+        "sessions_left": None,
+        "daily": _daily([None] * 7),
+    }
+    page = browser.new_page(viewport={"width": 360, "height": 410})
+    page.clock.install(time=datetime(2026, 12, 14, 10, 4).timestamp())
+    page.add_init_script(f"window.__initial = {json.dumps(_initial(history))};" + _FAKE_API)
+    try:
+        page.goto(USAGE_PAGE.as_uri())
+        page.evaluate("window.dispatchEvent(new Event('pywebviewready'))")
+        page.wait_for_function("document.querySelectorAll('.ring').length > 0")
+        assert page.locator("#fc-weekly .fc-main").inner_text() == f"이 속도면 {expected_when}쯤 한도 도달"
+        assert page.locator("#fc-weekly .fc-sub").inner_text().startswith("리셋은 월 오전 12:59")
+    finally:
+        page.close()
 
 
 def test_forecast_full_and_idle_states(open_page):

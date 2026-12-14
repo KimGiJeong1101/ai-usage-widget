@@ -517,10 +517,15 @@
     return i18nFormat(lang, "duration.dh", { days: Math.floor(minutes / 1440), hours: Math.floor((minutes % 1440) / 60) });
   }
 
-  // 오늘이 아니면 요일을 붙인다(주간 예측은 며칠 뒤일 수 있다).
+  // 오늘이 아니면 요일을 붙인다(주간 예측은 며칠 뒤일 수 있다). 내일은 요일 대신 "내일"로
+  // 쓴다 -- "화 오후 2:08"을 다음 주 화요일로 읽는 일이 있었다. 예측·리셋은 7일 안이라
+  // 모레부터는 요일만으로도 겹치지 않는다.
   function whenText(ms) {
     const d = new Date(ms);
-    if (d.toDateString() === new Date().toDateString()) return timeText(ms);
+    const today = new Date();
+    if (d.toDateString() === today.toDateString()) return timeText(ms);
+    const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+    if (d.toDateString() === tomorrow.toDateString()) return i18nFormat(lang, "usage.tomorrow", { time: timeText(ms) });
     return `${d.toLocaleDateString(locale(), { weekday: "short" })} ${timeText(ms)}`;
   }
 

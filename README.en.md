@@ -407,10 +407,13 @@ different crash found in real use. More detail below.
   the entire window (text included) via `WS_EX_LAYERED` + `SetLayeredWindowAttributes`.
 - The forecast and daily usage come from history stored in a local SQLite file
   (`usage_history.sqlite3`, kept for 8 days) every time usage is fetched. The
-  forecast is when a limit would reach 100% if it keeps rising at its recent pace
-  (last 60 minutes for the session, last 24 hours for weekly); if it won't before
-  the reset, the expected percentage at reset is shown instead. With less than 10
-  minutes (session) or 1 hour (weekly) of history it says it's still measuring.
+  forecast is when a limit would reach 100% if it keeps rising at its current pace
+  (the last 60 minutes for the session, the average since the week started for
+  weekly); if it won't before the reset, the expected percentage at reset is shown
+  instead. Weekly uses the average so that a short morning of history after the PC
+  was off overnight doesn't turn into "you'll hit the limit tomorrow". It says it's
+  still measuring with less than 10 minutes of session history, or for the first
+  12 hours of the week.
   "Sessions left" uses how much the weekly limit rose during past sessions where
   the session went up 10 points or more (an average across models), and appears
   once there are 3 such sessions. The reset alert fires when a limit that was at 80% or more drops by 20
