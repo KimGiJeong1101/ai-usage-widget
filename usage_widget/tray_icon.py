@@ -229,7 +229,7 @@ def build_icon_image(
 
 
 def build_logo_image() -> Image.Image:
-    """한 줄 띠가 켜져 있을 때의 Windows 트레이 아이콘. 사용량은 작업표시줄 위의 띠
+    """미니 모드 띠가 켜져 있을 때의 Windows 트레이 아이콘. 사용량은 작업표시줄 위의 띠
     (webui.update_strip)가 크게 보여 주므로, 16px 아이콘에 숫자를 우겨넣지 않고 앱
     로고만 둔다. 띠를 끄면 main._update_icon이 다시 사용량 스타일로 그린다."""
     with Image.open(_LOGO_PATH) as img:

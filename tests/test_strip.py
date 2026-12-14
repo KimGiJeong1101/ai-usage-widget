@@ -1,4 +1,4 @@
-"""Windows의 한 줄 띠(webui.update_strip 등)와 트레이 쪽 연결(main._update_icon,
+"""Windows의 미니 모드 띠(webui.update_strip 등)와 트레이 쪽 연결(main._update_icon,
 "미니 모드" 메뉴)을 가짜 창·가짜 아이콘으로 확인한다. 실제 창은 띄우지 않는다.
 
 설정 파일은 tmp_path로 바꿔서, 개발 PC의 실제 config.json을 건드리지 않는다."""
@@ -68,6 +68,7 @@ def strip_window(monkeypatch):
 
 
 SESSION_RESET = datetime(2026, 12, 13, 17, 30)
+WEEK_RESET = datetime(2026, 12, 18, 9, 0)
 
 
 @pytest.fixture
@@ -76,7 +77,7 @@ def tray_state(monkeypatch):
     monkeypatch.setattr(main, "_startup_waiting", False)
     monkeypatch.setattr(main, "_last_error", None)
     limits = [
-        LimitInfo(kind="weekly_all", percent=93, resets_at=datetime(2026, 12, 18, 9, 0)),
+        LimitInfo(kind="weekly_all", percent=93, resets_at=WEEK_RESET),
         LimitInfo(kind="session", percent=31, resets_at=SESSION_RESET),
     ]
     monkeypatch.setattr(main, "_latest_usage", UsageData(session_percent=31, week_percent=93, limits=limits))
@@ -92,10 +93,11 @@ def test_windows_tray_shows_logo_and_strip_gets_usage(monkeypatch, tray_state):
     main._update_icon(icon)
 
     assert icon.icon.tobytes() == build_logo_image().tobytes()
-    # 리셋 시각은 주간이 아니라 세션 한도의 것이어야 한다.
+    # 리셋 시각은 세션·주간이 각자 자기 한도의 것이어야 한다(서로 바뀌면 안 됨).
     assert tray_state == [{
         "state": "usage", "session": 31, "week": 93, "failed": False,
-        "session_resets_at": int(SESSION_RESET.timestamp() * 1000), "language": "ko",
+        "session_resets_at": int(SESSION_RESET.timestamp() * 1000),
+        "week_resets_at": int(WEEK_RESET.timestamp() * 1000), "language": "ko",
     }]
     # 툴팁에는 여전히 사용량이 나온다.
     assert "31" in icon.title and "93" in icon.title
@@ -110,6 +112,8 @@ def test_strip_has_no_reset_time_before_session_starts(monkeypatch, tray_state):
     main._update_icon(_FakeIcon())
 
     assert tray_state[0]["session_resets_at"] is None
+    # 주간 한도 정보가 없어도 None이 되고 띠 상태를 만드는 데 실패하지 않는다.
+    assert tray_state[0]["week_resets_at"] is None
 
 
 def test_strip_marks_failed_refresh_and_logged_out(monkeypatch, tray_state):
@@ -387,8 +391,50 @@ def test_strip_uses_saved_position_when_on_screen(monkeypatch):
     _set_config(strip_x=200, strip_y=300)
     monkeypatch.setattr(webui, "_position_near_tray", lambda w, h: (1700, 990, True))
     monkeypatch.setattr(webui, "_point_on_screen", lambda x, y: True)
+    monkeypatch.setattr(webui, "_monitor_work_area", lambda x, y: (0, 0, 1920, 1040))
 
     assert webui._strip_position(190) == (200, 300)
+
+
+def test_strip_saved_position_is_pushed_back_into_work_area(monkeypatch):
+    """예전(높이 34) 띠를 작업표시줄에 붙여 둔 자리면, 커진 띠의 아래쪽이 작업표시줄
+    밑으로 들어가지 않게 위로 올린다. 오른쪽으로 넘쳐도 안으로 당긴다."""
+    _set_config(strip_x=1800, strip_y=1040 - 34)
+    monkeypatch.setattr(webui, "_point_on_screen", lambda x, y: True)
+    checked = []
+    monkeypatch.setattr(webui, "_monitor_work_area", lambda x, y: checked.append((x, y)) or (0, 0, 1920, 1040))
+
+    assert webui._strip_position(270) == (1920 - 270, 1040 - webui._STRIP_HEIGHT)
+    # 띠가 놓인 모니터를 띠의 가운데 점으로 찾는다.
+    assert checked == [(1800 + 135, 1040 - 34 + webui._STRIP_HEIGHT // 2)]
+
+
+def test_strip_saved_position_on_second_monitor_uses_that_monitor(monkeypatch):
+    """왼쪽 보조 모니터(음수 좌표)에 둔 띠는 그 모니터의 작업 영역 기준으로 맞춘다."""
+    _set_config(strip_x=-500, strip_y=1050)
+    monkeypatch.setattr(webui, "_point_on_screen", lambda x, y: True)
+    monkeypatch.setattr(webui, "_monitor_work_area", lambda x, y: (-1280, 0, 0, 1000))
+
+    assert webui._strip_position(270) == (-500, 1000 - webui._STRIP_HEIGHT)
+
+
+def test_strip_saved_position_kept_when_work_area_unknown(monkeypatch):
+    _set_config(strip_x=200, strip_y=300)
+    monkeypatch.setattr(webui, "_point_on_screen", lambda x, y: True)
+    monkeypatch.setattr(webui, "_monitor_work_area", lambda x, y: None)
+
+    assert webui._strip_position(270) == (200, 300)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows 모니터 정보 API")
+def test_monitor_work_area_reads_real_monitor():
+    """실제 API로 주 모니터 작업 영역을 읽는다. ctypes 구조체·인자가 틀리면 None이 된다."""
+    work = webui._monitor_work_area(1, 1)
+
+    assert work is not None
+    left, top, right, bottom = work
+    assert right > left and bottom > top
+    assert webui._monitor_work_area(-100000, -100000) is None
 
 
 def test_strip_falls_back_when_saved_position_is_off_screen(monkeypatch):

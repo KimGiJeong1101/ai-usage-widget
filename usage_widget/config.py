@@ -43,7 +43,7 @@ class Config:
     theme: str = DEFAULT_THEME
     # 80% 이상 썼던 한도가 리셋되면 트레이 알림을 띄울지(main._notify_limit_resets).
     reset_alert_enabled: bool = True
-    # 작업표시줄 위에 늘 떠 있는 한 줄 띠("세션 N% · 주간 N%")를 보일지. Windows만.
+    # 작업표시줄 위에 늘 떠 있는 미니 모드 띠(세션·주간 사용량 작은 창)를 보일지. Windows만.
     strip_visible: bool = True
     # 사용자가 띠를 끌어다 놓은 자리(논리 픽셀). None이면 트레이 바로 위 기본 자리.
     strip_x: Optional[int] = None

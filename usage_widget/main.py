@@ -54,7 +54,7 @@ from usage_widget.webui import (
     update_strip,
 )
 
-# Windows는 사용량을 작업표시줄 위의 한 줄 띠(webui.update_strip)로 보여 주고, 띠가
+# Windows는 사용량을 작업표시줄 위의 미니 모드 띠(webui.update_strip)로 보여 주고, 띠가
 # 켜져 있는 동안은 트레이 아이콘에 앱 로고만 둔다. 띠를 끄면 트레이 아이콘이 다시
 # 사용량을 그린다. macOS는 띠 없이 메뉴바 아이콘이 사용량을 보여 준다.
 _IS_WINDOWS = sys.platform == "win32"
@@ -93,7 +93,7 @@ class _LoginCancelledError(Exception):
 
 
 def _update_icon(icon: pystray.Icon) -> None:
-    """지금 사용량 퍼센트를 트레이 아이콘(Windows는 한 줄 띠)에 반영한다. 만약 마지막으로
+    """지금 사용량 퍼센트를 트레이 아이콘(Windows는 미니 모드 띠)에 반영한다. 만약 마지막으로
     시도한 갱신이 실패했거나 로그아웃 상태라면, 트레이 아이콘에 마우스를
     올렸을 때 뜨는 툴팁(tooltip)에 그 사실도 같이 적어준다 -- 이렇게 안
     하면, 백그라운드 스레드가 죽어버린 경우(예: 재로그인 창을 사용자가
@@ -117,14 +117,16 @@ def _update_icon(icon: pystray.Icon) -> None:
         )
         label = f"{base} ({usage_text})"
         icon.title = label if _last_error is None else f"{label} ({i18n.t('tray.tooltip_error', lang)})"
-        # 띠는 세션 리셋까지 남은 시간도 보여 준다(화면이 이 시각으로 직접 세서 줄여 감).
+        # 띠는 세션·주간 리셋까지 남은 시간도 보여 준다(화면이 이 시각으로 직접 세서 줄여 감).
         session_reset = next((l.resets_at for l in _latest_usage.limits if l.kind == "session"), None)
+        week_reset = next((l.resets_at for l in _latest_usage.limits if l.kind == "weekly_all"), None)
         strip = {
             "state": "usage",
             "session": _latest_usage.session_percent,
             "week": _latest_usage.week_percent,
             "failed": _last_error is not None,
             "session_resets_at": int(session_reset.timestamp() * 1000) if session_reset else None,
+            "week_resets_at": int(week_reset.timestamp() * 1000) if week_reset else None,
         }
     icon.icon = build_logo_image() if _IS_WINDOWS and config.strip_visible else image
     update_strip(
@@ -499,7 +501,7 @@ def _on_settings(icon: pystray.Icon, item) -> None:
 
 
 def _set_strip_visible(icon: pystray.Icon, visible: Optional[bool] = None) -> bool:
-    """한 줄 띠를 켜거나 끄고 저장한다(visible이 None이면 뒤집는다). 띠의 × 버튼,
+    """미니 모드 띠를 켜거나 끄고 저장한다(visible이 None이면 뒤집는다). 띠의 × 버튼,
     사용량 팝업의 "미니 모드" 버튼, 트레이 메뉴가 모두 여기를 거친다. 바뀐 뒤 띠가
     보이는지를 돌려준다."""
 

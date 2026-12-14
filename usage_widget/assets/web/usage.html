@@ -192,7 +192,7 @@
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>
         </button>
       </div>
-      <!-- (Windows) 미니 모드 = 작업표시줄 위 한 줄 띠(strip.html) 켜기·끄기. 켜져 있으면 파란색.
+      <!-- (Windows) 미니 모드 = 작업표시줄 위 띠 창(strip.html) 켜기·끄기. 켜져 있으면 파란색.
            아이콘은 동영상 플레이어의 "미니 플레이어" 모양(창 오른쪽 아래의 작은 창). -->
       <button class="v2-btn round js-mini" id="btn-mini" hidden title="미니 모드" data-i18n-title="usage.mini_tooltip">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -808,7 +808,7 @@
   // 펼치면 목록이 창 밖으로 나가 마우스가 "벗어난" 것으로 잡히기도 한다.
   const autoCloseOff = () => pinned || screen === "settings";
 
-  // ---- 미니 모드 (Windows의 한 줄 띠) ----
+  // ---- 미니 모드 (Windows의 작업표시줄 위 띠 창) ----
   // Python이 띠가 없는 환경(macOS)이면 strip_visible을 null로 보내 버튼이 숨는다.
   const miniBtn = document.getElementById("btn-mini");
   function paintMini(on) {

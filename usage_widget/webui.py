@@ -549,7 +549,7 @@ def _new_window(
     만든다(_apply_glass). 이때는 페이지 바탕이 투명해야 해서 transparent=True로
     만들고, 아크릴이 모서리 잘라 내기와 맞지 않아 _round_corners는 쓰지 않는다.
 
-    focus=False는 늘 떠 있는 한 줄 띠용이다. 뜰 때도, 눌렀을 때도 다른 앱의
+    focus=False는 늘 떠 있는 미니 모드 띠용이다. 뜰 때도, 눌렀을 때도 다른 앱의
     포커스를 가져오지 않는다(pywebview가 WS_EX_NOACTIVATE를 붙임). min_size의 기본값은
     pywebview의 기본값과 같다 -- 띠는 이보다 얇아야 해서 따로 넘긴다."""
     x, y = position
@@ -884,7 +884,7 @@ class _UsageApi:
                 if self._account else None
             ),
             "settings": self._settings.get_initial_data() if self._settings else None,
-            # 머리줄의 "미니 모드" 버튼(한 줄 띠 켜기·끄기). 띠가 없는 환경(macOS)이면 None이라 숨는다.
+            # 머리줄의 "미니 모드" 버튼(미니 모드 띠 켜기·끄기). 띠가 없는 환경(macOS)이면 None이라 숨는다.
             "strip_visible": Config.load().strip_visible if self._on_toggle_strip else None,
         }
         # 로그아웃 상태나 시작 연결을 기다리는 중이면 보여 줄 사용량이 없다.
@@ -1004,7 +1004,7 @@ def _focus_or_create(key: str, create: Callable[[], webview.Window], bring_exist
     다시 클릭했을 때, 기존 창을 앞으로 가져오는 대신 겹쳐서 새 창이
     하나 더 떠버렸다.
 
-    bring_existing=False는 한 줄 띠용이다 -- 이미 떠 있으면 아무것도 하지 않는다
+    bring_existing=False는 미니 모드 띠용이다 -- 이미 떠 있으면 아무것도 하지 않는다
     (사용량이 갱신될 때마다 띠가 다른 앱의 포커스를 뺏으면 안 된다)."""
     lock = _lock_for(key)
     with lock:
@@ -1074,15 +1074,16 @@ def push_refresh_failed() -> None:
         pass
 
 
-# ---- 한 줄 띠 (Windows) ----
-# 작업표시줄 바로 위에 늘 떠 있는 "세션 N% · 주간 N%" 띠(strip.html). 트레이
+# ---- 미니 모드 띠 (Windows) ----
+# 작업표시줄 바로 위에 늘 떠 있는 세션·주간 사용량 창(strip.html). 트레이
 # 아이콘은 16px라 사용량이 잘 안 보여서, Windows에서는 트레이에 로고만 두고
 # (tray_icon.build_logo_image) 사용량은 여기서 크게 보여 준다. macOS는 메뉴바
 # 아이콘이 그대로 사용량을 보여 주고, 띠는 아직 확인하지 않아서 만들지 않는다.
 
-_STRIP_HEIGHT = 34
-# 글자 폭을 재기 전의 처음 폭(짐작값). 뜬 뒤 strip.html이 fit_width로 맞춘다.
-_STRIP_START_WIDTH = 190
+# strip.html 내용(이름·숫자 / 막대 / 남은 시간, 49px) + 위아래 여백 10씩 + 테두리.
+_STRIP_HEIGHT = 70
+# 내용 폭을 재기 전의 처음 폭(짐작값). 뜬 뒤 strip.html이 fit_width로 맞춘다.
+_STRIP_START_WIDTH = 270
 _STRIP_MIN_WIDTH = 80
 _WS_EX_TOOLWINDOW = 0x00000080
 _WS_EX_APPWINDOW = 0x00040000
@@ -1161,10 +1162,47 @@ def _point_on_screen(x: int, y: int) -> bool:
     return bool(ctypes.windll.user32.MonitorFromPoint(_Point(x, y), _MONITOR_DEFAULTTONULL))
 
 
+def _monitor_work_area(x: int, y: int) -> Optional[tuple]:
+    """이 점이 있는 모니터의 작업 영역(작업표시줄을 뺀 화면)을 (left, top, right, bottom)으로.
+    _work_area는 주 모니터 것만 읽어서, 띠를 다른 모니터로 옮겨 둔 경우에 못 쓴다."""
+    if not _IS_WINDOWS:
+        return None
+
+    class _Point(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+    class _Rect(ctypes.Structure):
+        _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long), ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+    class _MonitorInfo(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.c_ulong), ("rcMonitor", _Rect), ("rcWork", _Rect), ("dwFlags", ctypes.c_ulong)]
+
+    _MONITOR_DEFAULTTONULL = 0
+    user32 = ctypes.windll.user32
+    user32.MonitorFromPoint.restype = ctypes.c_void_p
+    monitor = user32.MonitorFromPoint(_Point(x, y), _MONITOR_DEFAULTTONULL)
+    if not monitor:
+        return None
+    info = _MonitorInfo()
+    info.cbSize = ctypes.sizeof(_MonitorInfo)
+    if not user32.GetMonitorInfoW(ctypes.c_void_p(monitor), ctypes.byref(info)):
+        return None
+    work = info.rcWork
+    return work.left, work.top, work.right, work.bottom
+
+
 def _strip_position(width: int) -> tuple:
     config = Config.load()
     x, y = config.strip_x, config.strip_y
     if x is not None and y is not None and _point_on_screen(x + width // 2, y + _STRIP_HEIGHT // 2):
+        # 띠 높이가 34에서 70으로 커지면서, 작업표시줄에 붙여 옮겨 둔 띠는 아래쪽이
+        # 작업표시줄 밑으로 들어간다. 저장한 자리는 위쪽 모서리라, 그 모니터의 작업
+        # 영역 안으로 밀어 넣는다.
+        work = _monitor_work_area(x + width // 2, y + _STRIP_HEIGHT // 2)
+        if work is not None:
+            left, top, right, bottom = work
+            x = max(left, min(x, right - width))
+            y = max(top, min(y, bottom - _STRIP_HEIGHT))
         return x, y
     x, y, _grow_upward = _position_near_tray(width, _STRIP_HEIGHT)
     return x, y
@@ -1283,7 +1321,7 @@ def show_usage_popup(
     UsageData를 반환하거나(실패 시 None) -- 여기서 멈춰 있어도 괜찮은 이유는
     pywebview가 js_api 호출을 자기 UI 스레드가 아닌 별도 스레드에서
     실행해주기 때문이다. on_saved는 설정을 저장한 직후 불린다. on_toggle_strip은
-    머리줄의 "미니 모드" 버튼이 부르며, 바뀐 뒤 한 줄 띠가 보이는지를 돌려준다."""
+    머리줄의 "미니 모드" 버튼이 부르며, 바뀐 뒤 미니 모드 띠가 보이는지를 돌려준다."""
     with _singleton_dict_lock:
         existing = _singleton_windows.get("usage")
     if existing is not None and screen == "settings":
