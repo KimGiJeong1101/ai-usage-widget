@@ -240,7 +240,7 @@ A brief loading screen appears right after launch; the first time, a login windo
 
 | Action | Result |
 | --- | --- |
-| (Windows) Click the mini mode window | Opens the usage popup, same as a left-click. Drag the window to move it; it remembers the spot. Hover to reveal × and turn mini mode off |
+| (Windows) Click the mini mode window | Opens the usage popup, same as a left-click. Drag the window to move it out of the way for now; when you turn mini mode off and on again, it comes back to its spot right above the tray. Hover to reveal × and turn mini mode off |
 | Left-click | Opens the usage popup: session/weekly usage %, reset times, forecast, and daily usage this week (appears near the tray icon, closes automatically when you click elsewhere or move the mouse away) |
 | (Windows) Mini mode button on the popup | Turns mini mode on or off; blue while it's on |
 | 📌 on the popup | Pin the popup open; a close button appears while pinned |

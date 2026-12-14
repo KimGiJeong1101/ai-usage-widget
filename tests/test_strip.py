@@ -359,15 +359,6 @@ def test_fit_width_keeps_right_edge_and_minimum(strip_window):
     assert all(fix & webui.FixPoint.EAST for _, _, fix in strip_window.resizes)
 
 
-def test_drag_end_saves_position(strip_window):
-    strip_window.x, strip_window.y = 300, 640
-
-    webui._StripApi().drag_ended()
-
-    config = Config.load()
-    assert (config.strip_x, config.strip_y) == (300, 640)
-
-
 def test_hide_strip_destroys_window(monkeypatch, strip_window):
     destroyed = []
     monkeypatch.setattr(webui, "_safe_destroy", destroyed.append)
@@ -380,73 +371,30 @@ def test_hide_strip_destroys_window(monkeypatch, strip_window):
 # ---- 띠 위치 ----
 
 
-def test_strip_starts_above_tray_without_saved_position(monkeypatch):
-    monkeypatch.setattr(webui, "_position_near_tray", lambda w, h: (1700, 990, True))
+def test_strip_always_starts_above_tray(monkeypatch):
+    """끌어서 옮긴 자리는 저장하지 않아서, 띠를 새로 띄울 때는 늘 트레이 바로 위 기본 자리다."""
+    monkeypatch.setattr(webui, "_position_near_tray", lambda w, h: (1636, 958, True))
+    monkeypatch.setattr(webui, "_hide_from_taskbar", lambda window: None)
+    created = []
+    monkeypatch.setattr(webui, "_new_window", lambda *args, **kwargs: created.append(args) or object())
 
-    assert Config.load().strip_x is None
-    assert webui._strip_position(190) == (1700, 990)
+    webui._create_strip()
 
-
-def test_strip_uses_saved_position_when_on_screen(monkeypatch):
-    _set_config(strip_x=200, strip_y=300)
-    monkeypatch.setattr(webui, "_position_near_tray", lambda w, h: (1700, 990, True))
-    monkeypatch.setattr(webui, "_point_on_screen", lambda x, y: True)
-    monkeypatch.setattr(webui, "_monitor_work_area", lambda x, y: (0, 0, 1920, 1040))
-
-    assert webui._strip_position(190) == (200, 300)
+    title, page, api, width, height, position = created[0]
+    assert (page, height, position) == ("strip.html", webui._STRIP_HEIGHT, (1636, 958))
 
 
-def test_strip_saved_position_is_pushed_back_into_work_area(monkeypatch):
-    """예전(높이 34) 띠를 작업표시줄에 붙여 둔 자리면, 커진 띠의 아래쪽이 작업표시줄
-    밑으로 들어가지 않게 위로 올린다. 오른쪽으로 넘쳐도 안으로 당긴다."""
-    _set_config(strip_x=1800, strip_y=1040 - 34)
-    monkeypatch.setattr(webui, "_point_on_screen", lambda x, y: True)
-    checked = []
-    monkeypatch.setattr(webui, "_monitor_work_area", lambda x, y: checked.append((x, y)) or (0, 0, 1920, 1040))
+def test_old_config_with_saved_strip_spot_still_loads(tmp_path):
+    """v0.5.x까지는 끌어 놓은 자리(strip_x, strip_y)를 저장했다. 그 값이 남은 설정 파일도
+    다른 설정을 잃지 않고 읽혀야 한다(모르는 항목은 버린다)."""
+    (tmp_path / "config.json").write_text(
+        json.dumps({"strip_visible": False, "strip_x": 1385, "strip_y": 241}), encoding="utf-8"
+    )
 
-    assert webui._strip_position(270) == (1920 - 270, 1040 - webui._STRIP_HEIGHT)
-    # 띠가 놓인 모니터를 띠의 가운데 점으로 찾는다.
-    assert checked == [(1800 + 135, 1040 - 34 + webui._STRIP_HEIGHT // 2)]
+    config = Config.load()
 
-
-def test_strip_saved_position_on_second_monitor_uses_that_monitor(monkeypatch):
-    """왼쪽 보조 모니터(음수 좌표)에 둔 띠는 그 모니터의 작업 영역 기준으로 맞춘다."""
-    _set_config(strip_x=-500, strip_y=1050)
-    monkeypatch.setattr(webui, "_point_on_screen", lambda x, y: True)
-    monkeypatch.setattr(webui, "_monitor_work_area", lambda x, y: (-1280, 0, 0, 1000))
-
-    assert webui._strip_position(270) == (-500, 1000 - webui._STRIP_HEIGHT)
-
-
-def test_strip_saved_position_kept_when_work_area_unknown(monkeypatch):
-    _set_config(strip_x=200, strip_y=300)
-    monkeypatch.setattr(webui, "_point_on_screen", lambda x, y: True)
-    monkeypatch.setattr(webui, "_monitor_work_area", lambda x, y: None)
-
-    assert webui._strip_position(270) == (200, 300)
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows 모니터 정보 API")
-def test_monitor_work_area_reads_real_monitor():
-    """실제 API로 주 모니터 작업 영역을 읽는다. ctypes 구조체·인자가 틀리면 None이 된다."""
-    work = webui._monitor_work_area(1, 1)
-
-    assert work is not None
-    left, top, right, bottom = work
-    assert right > left and bottom > top
-    assert webui._monitor_work_area(-100000, -100000) is None
-
-
-def test_strip_falls_back_when_saved_position_is_off_screen(monkeypatch):
-    """모니터를 빼서 저장된 자리가 화면 밖이 되면 트레이 위 기본 자리로 돌아온다."""
-    _set_config(strip_x=5000, strip_y=300)
-    monkeypatch.setattr(webui, "_position_near_tray", lambda w, h: (1700, 990, True))
-    checked = []
-    monkeypatch.setattr(webui, "_point_on_screen", lambda x, y: checked.append((x, y)) or False)
-
-    assert webui._strip_position(190) == (1700, 990)
-    # 띠의 가운데 점으로 확인한다.
-    assert checked == [(5000 + 95, 300 + webui._STRIP_HEIGHT // 2)]
+    assert config.strip_visible is False
+    assert not hasattr(config, "strip_x")
 
 
 # ---- 기타 ----
@@ -472,4 +420,3 @@ def test_focus_or_create_leaves_existing_strip_alone():
 def test_config_strip_defaults():
     config = Config.load()
     assert config.strip_visible is True
-    assert (config.strip_x, config.strip_y) == (None, None)

@@ -7,7 +7,7 @@ import tempfile
 import threading
 import time
 from dataclasses import asdict, dataclass, fields
-from typing import Callable, Optional
+from typing import Callable
 
 from usage_widget.i18n import DEFAULT_LANGUAGE
 from usage_widget.paths import config_path
@@ -45,9 +45,6 @@ class Config:
     reset_alert_enabled: bool = True
     # 작업표시줄 위에 늘 떠 있는 미니 모드 띠(세션·주간 사용량 작은 창)를 보일지. Windows만.
     strip_visible: bool = True
-    # 사용자가 띠를 끌어다 놓은 자리(논리 픽셀). None이면 트레이 바로 위 기본 자리.
-    strip_x: Optional[int] = None
-    strip_y: Optional[int] = None
 
     @classmethod
     def load(cls) -> "Config":

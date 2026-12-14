@@ -1136,77 +1136,6 @@ class _StripApi:
         except Exception:
             pass
 
-    def drag_ended(self) -> None:
-        """사용자가 띠를 끌어다 놓은 자리를 기억한다. 창의 이동 이벤트(moved)를 쓰지
-        않는 이유: 폭을 맞출 때(fit_width)도 창 위치가 바뀌어서, 기본 자리까지
-        "사용자가 고른 자리"로 저장돼 버린다."""
-        window = _strip_window()
-        if window is None:
-            return
-        x, y = window.x, window.y
-
-        def mutate(config: Config) -> None:
-            config.strip_x, config.strip_y = x, y
-
-        Config.modify(mutate)
-
-
-def _point_on_screen(x: int, y: int) -> bool:
-    """이 점이 지금 연결된 모니터 중 하나 위에 있는지. 모니터를 빼거나 해상도를
-    바꾸면 저장해 둔 띠 자리가 화면 밖이 될 수 있다."""
-
-    class _Point(ctypes.Structure):
-        _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
-
-    _MONITOR_DEFAULTTONULL = 0
-    return bool(ctypes.windll.user32.MonitorFromPoint(_Point(x, y), _MONITOR_DEFAULTTONULL))
-
-
-def _monitor_work_area(x: int, y: int) -> Optional[tuple]:
-    """이 점이 있는 모니터의 작업 영역(작업표시줄을 뺀 화면)을 (left, top, right, bottom)으로.
-    _work_area는 주 모니터 것만 읽어서, 띠를 다른 모니터로 옮겨 둔 경우에 못 쓴다."""
-    if not _IS_WINDOWS:
-        return None
-
-    class _Point(ctypes.Structure):
-        _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
-
-    class _Rect(ctypes.Structure):
-        _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long), ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
-
-    class _MonitorInfo(ctypes.Structure):
-        _fields_ = [("cbSize", ctypes.c_ulong), ("rcMonitor", _Rect), ("rcWork", _Rect), ("dwFlags", ctypes.c_ulong)]
-
-    _MONITOR_DEFAULTTONULL = 0
-    user32 = ctypes.windll.user32
-    user32.MonitorFromPoint.restype = ctypes.c_void_p
-    monitor = user32.MonitorFromPoint(_Point(x, y), _MONITOR_DEFAULTTONULL)
-    if not monitor:
-        return None
-    info = _MonitorInfo()
-    info.cbSize = ctypes.sizeof(_MonitorInfo)
-    if not user32.GetMonitorInfoW(ctypes.c_void_p(monitor), ctypes.byref(info)):
-        return None
-    work = info.rcWork
-    return work.left, work.top, work.right, work.bottom
-
-
-def _strip_position(width: int) -> tuple:
-    config = Config.load()
-    x, y = config.strip_x, config.strip_y
-    if x is not None and y is not None and _point_on_screen(x + width // 2, y + _STRIP_HEIGHT // 2):
-        # 띠 높이가 34에서 70으로 커지면서, 작업표시줄에 붙여 옮겨 둔 띠는 아래쪽이
-        # 작업표시줄 밑으로 들어간다. 저장한 자리는 위쪽 모서리라, 그 모니터의 작업
-        # 영역 안으로 밀어 넣는다.
-        work = _monitor_work_area(x + width // 2, y + _STRIP_HEIGHT // 2)
-        if work is not None:
-            left, top, right, bottom = work
-            x = max(left, min(x, right - width))
-            y = max(top, min(y, bottom - _STRIP_HEIGHT))
-        return x, y
-    x, y, _grow_upward = _position_near_tray(width, _STRIP_HEIGHT)
-    return x, y
-
 
 def _hide_from_taskbar(window: webview.Window) -> None:
     """띠는 늘 떠 있는 보조 창이라 작업표시줄 버튼·Alt+Tab 목록에 나오면 안 된다.
@@ -1248,7 +1177,11 @@ def _restore_strip_topmost(window: webview.Window) -> None:
 
 
 def _create_strip() -> webview.Window:
-    position = _strip_position(_STRIP_START_WIDTH)
+    # 끌어서 옮긴 자리는 띠가 떠 있는 동안만 쓰고 저장하지 않는다. 끄고 다시 켜거나 앱을
+    # 다시 시작하면 늘 트레이 바로 위 기본 자리에 뜬다(2026-12-14 사용자 요청: 옮기는 건
+    # 잠깐 비키려는 것이고, 다시 켜면 원래 자리여야 한다).
+    x, y, _grow_upward = _position_near_tray(_STRIP_START_WIDTH, _STRIP_HEIGHT)
+    position = (x, y)
     window = _new_window(
         "Claude Usage", "strip.html", _StripApi(), _STRIP_START_WIDTH, _STRIP_HEIGHT, position,
         glass=_glass_mode(), focus=False, min_size=(_STRIP_MIN_WIDTH, _STRIP_HEIGHT),

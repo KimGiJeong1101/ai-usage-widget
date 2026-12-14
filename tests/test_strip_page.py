@@ -17,12 +17,11 @@ from usage_widget import webui
 STRIP_PAGE = Path(__file__).parent.parent / "usage_widget" / "assets" / "web" / "strip.html"
 
 _FAKE_API = """
-window.__calls = { open: 0, drag: 0, close: 0, fit: [] };
+window.__calls = { open: 0, close: 0, fit: [] };
 window.pywebview = {
   api: {
     get_initial_data: async () => window.__initial,
     open_popup: () => { window.__calls.open += 1; },
-    drag_ended: () => { window.__calls.drag += 1; },
     close_strip: () => { window.__calls.close += 1; },
     fit_width: (w) => { window.__calls.fit.push(w); },
   },
@@ -103,8 +102,8 @@ def test_click_opens_popup_but_drag_does_not(open_strip):
     page.mouse.move(150, 20)
     page.mouse.up()
 
+    # 끌기는 창만 옮기고(pywebview easy_drag) 팝업을 열지 않는다. 자리는 저장하지 않는다.
     assert page.evaluate("window.__calls.open") == 1
-    assert page.evaluate("window.__calls.drag") == 1
 
 
 def test_window_width_follows_text(open_strip):
