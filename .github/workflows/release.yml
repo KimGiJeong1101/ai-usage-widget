@@ -160,17 +160,19 @@ jobs:
             ClaudeUsageWidget-mac.zip
             ClaudeUsageWidget-*-mac.zip
 
-  release:
-    needs: [build-windows, build-macos]
+  # 릴리즈를 둘로 나눈 이유: GitHub의 macOS 실행기는 차례가 오래 안 올 때가
+  # 있다. 예전처럼 두 빌드를 모두 기다리면 macOS가 막힐 때 Windows 릴리즈까지
+  # 같이 막힌다. 그래서 Windows 빌드가 끝나면 바로 릴리즈를 만들고, mac 파일은
+  # macOS 빌드가 끝나는 대로 같은 릴리즈에 붙인다(같은 태그면 새로 만들지 않고
+  # 파일만 더한다). 대신 mac 파일이 붙기 전이나 macOS 빌드가 실패하면 README의
+  # mac "항상 최신" 링크가 404가 된다.
+  release-windows:
+    needs: build-windows
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
         with:
           name: windows-build
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: macos-build
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
@@ -178,9 +180,25 @@ jobs:
           files: |
             ClaudeUsageWidget-win.zip
             ClaudeUsageWidget.msi
-            ClaudeUsageWidget-mac.dmg
-            ClaudeUsageWidget-mac.zip
             ClaudeUsageWidget-*-win.zip
             ClaudeUsageWidget-*.msi
+
+  release-macos:
+    # release-windows도 기다리는 이유: macOS가 먼저 끝나면 두 작업이 동시에
+    # 릴리즈를 만들려다 부딪힐 수 있다. 이 도구는 한 릴리즈에 여러 작업이
+    # 동시에 올리는 것을 안전하지 않다고 안내한다.
+    needs: [build-macos, release-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-build
+
+      - name: Add macOS files to the release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            ClaudeUsageWidget-mac.dmg
+            ClaudeUsageWidget-mac.zip
             ClaudeUsageWidget-*-mac.dmg
             ClaudeUsageWidget-*-mac.zip
