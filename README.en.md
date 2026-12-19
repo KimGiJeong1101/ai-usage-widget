@@ -192,9 +192,7 @@ Detects if it's already running and quits quietly after letting you know, instea
 <br><br>
 
 <img src="docs/screenshot-splash.png" width="220" alt="Startup loading screen"><br>
-<sub>If you have no saved session, choose **Log in with Claude**. Codex is coming soon. If you close the picker, click the tray icon to reopen it. Once signed in, the widget uses your saved session.
-
-<img src="docs/screenshot-services.png" width="300" alt="Service picker with Claude login and Codex coming soon">
+<sub>A brief loading screen right after launch — a tray notification confirms it once more as it fades out</sub>
 
 <sub>(Screenshots show the Korean UI, the app's default language)</sub>
 
@@ -238,7 +236,11 @@ These builds aren't code-signed, so the warnings below are expected — not a si
 
 ## Usage
 
-A brief loading screen appears right after launch; the first time, a login window opens, and once you sign in the app settles into the tray/menu-bar icon. A short notification also fires the moment the icon appears, so you'll notice it even if you weren't watching the taskbar.
+If you have no saved login, a service picker opens. Choose **Log in with Claude**.
+Codex is coming soon. If you close the picker, click the tray icon to reopen it.
+Once you sign in, the widget uses your saved session to load usage.
+
+<img src="docs/screenshot-services.png" width="300" alt="Service picker with Claude login and Codex coming soon">
 
 | Action | Result |
 | --- | --- |
@@ -248,7 +250,7 @@ A brief loading screen appears right after launch; the first time, a login windo
 | 📌 on the popup | Pin the popup open; a close button appears while pinned |
 | "Refresh" at the bottom of the popup | Refresh immediately; if it fails, it turns into a "Retry" button |
 | Gear at the bottom of the popup | Open the settings screen in the same window; it doesn't close when you click elsewhere |
-| Email under the popup title | Account info (name, email, organization) and switch account (re-login) / log out |
+| Email under the popup title | Account info (name, email, organization) and switch account (opens the service picker; your current session stays until you choose a service) / log out |
 | Bottom-right handle on the popup | Drag to resize |
 | Right-click → Open | Same as left-click — opens the usage popup. When logged out, it shows a log-in screen |
 | Right-click → Settings | Opens the usage popup on the settings screen: language, theme, tray icon style (on Windows, shown while mini mode is off), (Windows) opacity, auto-refresh interval (pick from 10 sec to 60 min, or enter seconds), (Windows) launch at startup, limit reset alert |

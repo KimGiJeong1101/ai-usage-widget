@@ -74,7 +74,7 @@ Windows PowerShell에서 개발용 워크트리로 이동한 뒤 다음 명령�
 ### Windows 개발용 위젯에서 Codex 사용하기
 
 1. [공식 Windows x64 App Server v0.178.0](https://github.com/openai/codex/releases/tag/rust-v0.178.0)의
-   `codex-app-server-x86_64-pc-windows-msvc.exe.zip`을 받습니다. 이 PC에는 검증한 파일이 이미 있습니다.
+   `codex-app-server-x86_64-pc-windows-msvc.exe.zip`을 받습니다.
    압축 파일의 SHA-256은 `ef68bf53e24a2dbc3c8b3c144b3da03f1c670695d7777bed8cf5cb41ce18df2a`입니다.
 2. 실행 파일을 `build/codex-probe-01780/codex-app-server-x86_64-pc-windows-msvc.exe`에 둡니다.
    개발용 EXE는 `build/<빌드 폴더>/` 아래에서 `--dev`로 실행합니다.
