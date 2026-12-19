@@ -46,7 +46,9 @@ Playwright 자체가 동작하려면 필요합니다.
 python -m usage_widget.main
 ```
 
-저장된 세션이 없으면 서비스 선택 화면이 열립니다. **Claude로 로그인**을 누르면 Chrome이 열립니다. 일반 실행에서는 Codex가 준비 중으로 표시됩니다.
+저장된 세션이 없으면 서비스 선택 화면이 열립니다. **Claude로 로그인**을 누르면 Chrome이 열립니다. Windows 일반 실행에서는 **Codex로 로그인**도 켜집니다.
+정식 exe에는 release.yml이 받아 해시를 확인한 App Server가 들어 있습니다. 소스로 실행할 때는 아래처럼
+`build/codex-probe-01780`에 App Server를 둬야 Codex 조회가 됩니다. macOS는 Codex가 준비 중으로 표시됩니다.
 **PC마다 별도로 로그인해야 합니다** — 세션 쿠키가 로컬에 저장되는 방식이라 다른 PC로
 자동으로 옮겨가지 않습니다 (아래 5번 참고).
 

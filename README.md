@@ -2,7 +2,7 @@
 
 # AI Usage Widget
 
-**AI 서비스(Claude 지원, Codex 준비 중)의 세션 / 주간 사용량을, 창을 열어보지 않고도 작업표시줄·메뉴바 한 번의 시선으로**
+**Claude·Codex 사용량 한도(세션 / 주간)를, 창을 열어보지 않고도 작업표시줄·메뉴바 한 번의 시선으로**
 
 [![Latest Release](https://img.shields.io/github/v/release/KimGiJeong1101/ai-usage-widget?label=release&color=4a9eff&style=flat-square)](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/KimGiJeong1101/ai-usage-widget/release.yml?label=build&style=flat-square)](https://github.com/KimGiJeong1101/ai-usage-widget/actions/workflows/release.yml)
@@ -35,7 +35,7 @@
 <br>
 
 > [!WARNING]
-> **비공식 도구입니다.** Anthropic과 관계없는 개인 프로젝트이고, Anthropic이 허용하거나 보증한 프로그램이 아닙니다.
+> **비공식 도구입니다.** Anthropic·OpenAI와 관계없는 개인 프로젝트이고, 두 회사가 허용하거나 보증한 프로그램이 아닙니다.
 >
 > 이 위젯은 로그인해 둔 Chrome을 화면 없이 띄워, 정해 둔 주기마다 claude.ai 웹 앱이 내부적으로 쓰는 공개되지 않은 주소에서 사용량을 자동으로 가져옵니다.
 > Anthropic [소비자 약관](https://www.anthropic.com/legal/consumer-terms)은 API 키를 쓰거나 Anthropic이 명시적으로 허용한 경우가 아니면
@@ -44,6 +44,9 @@
 > - 약관 위반의 책임은 계정 주인에게 있어, 사용 중에 계정이 제한될 수 있습니다. 이 점을 이해한 뒤 사용해 주세요.
 > - 로그인 쿠키는 내 PC에만 저장되고, claude.ai 말고는 어디로도 보내지 않습니다.
 > - Anthropic이 주소나 정책을 바꾸면 예고 없이 작동을 멈출 수 있습니다.
+>
+> Codex 사용량은 OpenAI가 공개한 Codex App Server로 가져옵니다. Windows 빌드에 함께 들어 있고, 로그인은 기본 브라우저의 ChatGPT 로그인을 씁니다.
+> 인증 정보는 내 PC의 위젯 데이터 폴더에 저장됩니다.
 
 ## ✨ 특징
 
@@ -98,7 +101,7 @@ Windows 10 이상에서는 창 뒤가 흐리게 비치는 유리 창으로 뜹�
 <td width="33%" valign="top">
 
 ### 🔑 계정 관리
-팝업 제목 아래 이메일을 누르면 계정 정보와 계정 변경 · 로그아웃 메뉴가 열립니다(로그아웃 중엔 추적을 완전히 멈춤).
+팝업 제목 아래 이메일을 누르면 계정 정보와 서비스 전환(Windows) · 계정 변경 · 로그아웃 메뉴가 열립니다(로그아웃 중엔 추적을 완전히 멈춤).
 
 </td>
 <td width="33%" valign="top">
@@ -179,7 +182,7 @@ PC를 켤 때 자동으로 실행할지 여부를 설정에서 켜고 끌 수 �
 </td>
 <td align="center" width="50%">
 <img src="docs/screenshot-account.png" width="260" alt="계정 메뉴"><br>
-<sub>계정 — 제목 아래 이메일을 누르면 계정 정보와 계정 변경 / 로그아웃 메뉴</sub>
+<sub>계정 — 제목 아래 이메일을 누르면 계정 정보와 서비스 전환 / 계정 변경 / 로그아웃 메뉴</sub>
 </td>
 </tr>
 </table>
@@ -234,11 +237,12 @@ Python 설치 없이 바로 쓸 수 있는 빌드입니다. 아래 링크는 항
 
 ## 사용법
 
-저장된 로그인이 없으면 서비스 선택 화면이 열립니다. **Claude로 로그인**을 선택하세요.
-Codex는 준비 중입니다. 창을 닫아도 트레이 아이콘을 눌러 다시 열 수 있습니다.
+저장된 로그인이 없으면 서비스 선택 화면이 열립니다. **Claude로 로그인** 또는 **Codex로 로그인**을 선택하세요.
+Codex를 고르면 기본 브라우저에서 ChatGPT 로그인이 열립니다. Codex는 Windows만 지원하고, macOS는 준비 중입니다.
+창을 닫아도 트레이 아이콘을 눌러 다시 열 수 있습니다.
 로그인한 뒤에는 저장된 세션으로 사용량을 조회합니다.
 
-<img src="docs/screenshot-services.png" width="300" alt="Claude 로그인과 준비 중인 Codex가 표시된 서비스 선택 화면">
+<img src="docs/screenshot-services.png" width="300" alt="Claude 로그인과 Codex 로그인 버튼이 있는 서비스 선택 화면">
 
 | 동작 | 결과 |
 | --- | --- |
@@ -248,7 +252,7 @@ Codex는 준비 중입니다. 창을 닫아도 트레이 아이콘을 눌러 다
 | 팝업의 📌 | 팝업 고정(안 닫히게). 고정하면 닫기 버튼이 나타남 |
 | 팝업 아래 "새로고침" | 즉시 새로고침. 갱신에 실패하면 "다시 시도" 버튼으로 바뀜 |
 | 팝업 아래 톱니 | 같은 창에서 설정 화면 열기. 설정 화면은 바깥을 눌러도 닫히지 않음 |
-| 팝업 제목 아래 이메일 | 계정 정보(이름, 이메일, 조직)와 계정 변경(서비스 선택 화면이 열리고, 서비스를 고르기 전까지는 지금 로그인이 유지됨) / 로그아웃 메뉴 |
+| 팝업 제목 아래 이메일 | 계정 정보(이름, 이메일, 조직)와 (Windows) 다른 서비스로 전환 / 계정 변경 / 로그아웃 메뉴. 계정 변경은 Windows에서는 지금 서비스에 다시 로그인하고, macOS에서는 서비스 선택 화면이 열립니다(서비스를 고르기 전까지는 지금 로그인이 유지됨) |
 | 팝업 오른쪽 아래 손잡이 | 드래그해서 팝업 크기 조절 |
 | 우클릭 → 열기 | 좌클릭과 동일하게 사용량 팝업을 엽니다. 로그아웃 상태면 로그인 안내 화면이 보입니다 |
 | 우클릭 → 설정 | 사용량 팝업을 설정 화면으로 엽니다: 언어, 테마, 트레이 아이콘 스타일(Windows는 미니 모드를 껐을 때 보임), (Windows) 투명도, 자동갱신 주기(10초~60분 중 선택 또는 초 단위 직접 입력), (Windows) PC 시작 시 자동 실행, 한도 리셋 알림 |
@@ -545,10 +549,12 @@ push하면 GitHub Actions가 Windows/macOS 빌드를 자동으로 만들어 릴�
 
 ## 참고
 
-- 개인/팀 내부용으로 만든 도구이며, Anthropic의 공식 제품이 아닙니다.
+- 개인/팀 내부용으로 만든 도구이며, Anthropic·OpenAI의 공식 제품이 아닙니다.
 - 자기 자신의 claude.ai 계정으로만 사용하도록 설계되어 있습니다.
 - UI 폰트로 [Pretendard](https://github.com/orioncactus/pretendard)(SIL OFL 1.1 라이선스, `usage_widget/assets/fonts/LICENSE` 참고)를 번들로 포함합니다.
   웹뷰 안에서 CSS `@font-face`로 직접 로드하는 방식이라 별도 OS 등록 없이 Windows/macOS/Linux 어디서나 동일하게 표시됩니다.
+- Windows 빌드에는 OpenAI [Codex App Server](https://github.com/openai/codex) rust-v0.178.0(Apache-2.0 라이선스)이 함께 들어 있습니다.
+  라이선스 문서는 다운로드 zip의 `codex/LICENSE`, `codex/NOTICE`에 있습니다.
 
 <br>
 

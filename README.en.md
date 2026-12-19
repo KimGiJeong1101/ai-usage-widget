@@ -2,7 +2,7 @@
 
 # AI Usage Widget
 
-**Your AI session / weekly usage (Claude now, Codex coming soon), one glance at the taskbar or menu bar away — no window to open**
+**Your Claude and Codex usage limits (session / weekly), one glance at the taskbar or menu bar away — no window to open**
 
 [![Latest Release](https://img.shields.io/github/v/release/KimGiJeong1101/ai-usage-widget?label=release&color=4a9eff&style=flat-square)](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest)
 [![Build](https://img.shields.io/github/actions/workflow/status/KimGiJeong1101/ai-usage-widget/release.yml?label=build&style=flat-square)](https://github.com/KimGiJeong1101/ai-usage-widget/actions/workflows/release.yml)
@@ -35,7 +35,7 @@
 <br>
 
 > [!WARNING]
-> **This is an unofficial tool.** It is a personal project with no affiliation to Anthropic, and it is not permitted or endorsed by Anthropic.
+> **This is an unofficial tool.** It is a personal project with no affiliation to Anthropic or OpenAI, and it is not permitted or endorsed by either company.
 >
 > The widget runs your signed-in Chrome without a window and, on the interval you set, automatically reads your usage from undocumented endpoints the claude.ai web app uses internally.
 > Anthropic's [Consumer Terms](https://www.anthropic.com/legal/consumer-terms) prohibit accessing the Services through automated means such as bots or scripts,
@@ -44,6 +44,9 @@
 > - Responsibility for a terms violation lies with the account owner, so your account could be restricted while you use this. Please use it with that understanding.
 > - Your login cookies are stored only on your PC and are never sent anywhere other than claude.ai.
 > - It may stop working without notice if Anthropic changes its endpoints or policies.
+>
+> Codex usage is read through OpenAI's published Codex App Server, which ships inside the Windows build. Codex sign-in uses the ChatGPT login in your default browser.
+> The credentials are stored in the widget's data folder on your PC.
 
 ## ✨ Features
 
@@ -98,7 +101,7 @@ Donut gauge / battery / bar / number / dual bars (session + weekly at once) — 
 <td width="33%" valign="top">
 
 ### 🔑 Account management
-Click the email under the popup title to see your account and switch accounts or log out (logging out fully pauses tracking).
+Click the email under the popup title to see your account, switch services (Windows), switch accounts, or log out (logging out fully pauses tracking).
 
 </td>
 <td width="33%" valign="top">
@@ -179,7 +182,7 @@ Detects if it's already running and quits quietly after letting you know, instea
 </td>
 <td align="center" width="50%">
 <img src="docs/screenshot-account.png" width="260" alt="Account menu"><br>
-<sub>Account — click the email under the title for account info and switch account / log out</sub>
+<sub>Account — click the email under the title for account info and switch service / switch account / log out</sub>
 </td>
 </tr>
 </table>
@@ -236,11 +239,12 @@ These builds aren't code-signed, so the warnings below are expected — not a si
 
 ## Usage
 
-If you have no saved login, a service picker opens. Choose **Log in with Claude**.
-Codex is coming soon. If you close the picker, click the tray icon to reopen it.
+If you have no saved login, a service picker opens. Choose **Log in with Claude** or **Log in with Codex**.
+Codex opens the ChatGPT login in your default browser. Codex is Windows-only for now; on macOS it is still coming soon.
+If you close the picker, click the tray icon to reopen it.
 Once you sign in, the widget uses your saved session to load usage.
 
-<img src="docs/screenshot-services.png" width="300" alt="Service picker with Claude login and Codex coming soon">
+<img src="docs/screenshot-services.png" width="300" alt="Service picker with Claude and Codex login buttons">
 
 | Action | Result |
 | --- | --- |
@@ -250,7 +254,7 @@ Once you sign in, the widget uses your saved session to load usage.
 | 📌 on the popup | Pin the popup open; a close button appears while pinned |
 | "Refresh" at the bottom of the popup | Refresh immediately; if it fails, it turns into a "Retry" button |
 | Gear at the bottom of the popup | Open the settings screen in the same window; it doesn't close when you click elsewhere |
-| Email under the popup title | Account info (name, email, organization) and switch account (opens the service picker; your current session stays until you choose a service) / log out |
+| Email under the popup title | Account info (name, email, organization) and (Windows) switch to the other service / switch account / log out. Switch account signs in to the current service again on Windows; on macOS it opens the service picker (your current session stays until you choose a service) |
 | Bottom-right handle on the popup | Drag to resize |
 | Right-click → Open | Same as left-click — opens the usage popup. When logged out, it shows a log-in screen |
 | Right-click → Settings | Opens the usage popup on the settings screen: language, theme, tray icon style (on Windows, shown while mini mode is off), (Windows) opacity, auto-refresh interval (pick from 10 sec to 60 min, or enter seconds), (Windows) launch at startup, limit reset alert |
@@ -570,12 +574,14 @@ Actions build both Windows and macOS automatically and attach them to a release.
 
 ## Notes
 
-- Built for personal/internal team use — not an official Anthropic product.
+- Built for personal/internal team use — not an official Anthropic or OpenAI product.
 - Designed to be used only with your own claude.ai account.
 - Bundles [Pretendard](https://github.com/orioncactus/pretendard) (SIL OFL 1.1 license, see
   `usage_widget/assets/fonts/LICENSE`) as its UI font — loaded directly inside the
   webview via CSS `@font-face`, so it renders identically on Windows/macOS/Linux
   with no separate OS-level installation.
+- The Windows build bundles OpenAI's [Codex App Server](https://github.com/openai/codex) rust-v0.178.0 (Apache-2.0).
+  Its license files are in the download zip as `codex/LICENSE` and `codex/NOTICE`.
 
 <br>
 
