@@ -347,7 +347,7 @@ def test_account_line_and_menu(open_page):
 @pytest.mark.parametrize("service", ["claude", "codex"])
 def test_account_service_is_not_a_user_name(open_page, service):
     account = ACCOUNT if service == "claude" else {"email": ACCOUNT["email"]}
-    page = open_page({**_initial(NO_HISTORY), "service": service, "account": account, "preview": True})
+    page = open_page({**_initial(NO_HISTORY), "service": service, "account": account, "preview": True, "multi_service": True})
     page.click("#who")
     assert page.locator("#acct-service").inner_text() == service.capitalize()
     assert page.locator("#acct-email").inner_text() == ACCOUNT["email"]
@@ -368,7 +368,7 @@ def test_click_outside_menu_closes_only_menu(open_page):
 @pytest.mark.parametrize("service,target", [("claude", "codex"), ("codex", "claude")])
 @pytest.mark.parametrize("change", [True, False])
 def test_dev_service_and_account_are_separate(open_page, service, target, change):
-    page = open_page({**_initial(NO_HISTORY), "account": ACCOUNT, "dev": True, "service": service})
+    page = open_page({**_initial(NO_HISTORY), "account": ACCOUNT, "dev": True, "multi_service": True, "service": service})
     page.click("#who")
     assert page.locator("#btn-service").inner_text() == target.capitalize() + "로 전환"
     page.click("#btn-switch" if change else "#btn-service")
@@ -402,7 +402,7 @@ def test_logout_from_menu_shows_login_screen(open_page):
 
 
 def test_dev_logout_returns_to_strip_or_remaining_service(open_page):
-    page = open_page({**_initial(NO_HISTORY), "account": ACCOUNT, "dev": True, "service": "claude"})
+    page = open_page({**_initial(NO_HISTORY), "account": ACCOUNT, "dev": True, "multi_service": True, "service": "claude"})
     page.evaluate("""() => {
       window.pywebview.api.logout = () => {
         window.__pushUsage({...window.__initial, login_complete:true, service:'codex', account:{email:''}});
@@ -430,17 +430,27 @@ def test_no_account_hides_email_line(open_page):
 
 
 def test_dev_service_heading_keeps_dev_label(open_page):
-    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "dev": True}
+    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "dev": True, "multi_service": True}
     page = open_page(initial, ready=_OUT_READY)
     assert page.locator("#out-heading").inner_text() == "[개발용] 서비스 연결"
 
 
 def test_preview_enables_codex_without_dev(open_page):
-    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "preview": True}
+    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "preview": True, "multi_service": True}
     page = open_page(initial, ready=_OUT_READY)
     assert page.locator("#out-heading").inner_text() == "[검증용] 서비스 연결"
     assert page.locator("#btn-codex").is_enabled()
     assert not page.locator("#btn-codex .soon").is_visible()
+
+
+@pytest.mark.parametrize("multi_service", [True, False])
+def test_official_codex_button_follows_python_flag(open_page, multi_service):
+    # 정식 Windows는 Codex를 켜고, 정식 macOS는 "준비 중"으로 둔다. 둘 다 "개발용" 표시는 없다.
+    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "multi_service": multi_service}
+    page = open_page(initial, ready=_OUT_READY)
+    assert page.locator("#out-heading").inner_text() == "서비스 연결"
+    assert page.locator("#btn-codex").is_enabled() is multi_service
+    assert page.locator("#btn-codex .soon").is_visible() is not multi_service
 
 
 def test_logged_out_opens_login_screen(open_page):
@@ -457,7 +467,7 @@ def test_logged_out_opens_login_screen(open_page):
 
 
 def test_dev_codex_button_and_limits(open_page):
-    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "dev": True}
+    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "dev": True, "multi_service": True}
     page = open_page(initial, ready=_OUT_READY)
     assert page.locator("#btn-codex").is_enabled()
     assert not page.locator("#btn-codex .soon").is_visible()
@@ -477,7 +487,7 @@ def test_dev_codex_button_and_limits(open_page):
 
 
 def test_dev_popup_reopened_during_login_accepts_success(open_page):
-    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "dev": True}
+    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "dev": True, "multi_service": True}
     page = open_page(initial, ready=_OUT_READY)
     update = {"limits": LIMITS, "history": NO_HISTORY, "login_complete": True, "account": ACCOUNT}
     page.evaluate("data => window.__pushUsage(data)", update)

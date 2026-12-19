@@ -30,14 +30,14 @@ class LoginCancelled(Exception):
 def _home() -> Path:
     if not runtime.multi_service():
         raise CodexError("codex.unavailable")
-    if runtime.preview:
+    if not runtime.dev:
         return data_dir() / "codex"
     # 독립 로그인 검증에서 만든 전용 저장소를 그대로 사용한다.
     return data_dir() / "codex-probe-01780"
 
 
 def _executable() -> Path:
-    if getattr(sys, "frozen", False) and runtime.preview:
+    if getattr(sys, "frozen", False) and not runtime.dev:
         # 패키지 밖의 실행 파일이나 사용자가 설치한 CLI로 대체하지 않는다.
         return Path(sys._MEIPASS) / "codex" / "codex-app-server-x86_64-pc-windows-msvc.exe"
     build = (Path(sys.executable).parent.parent if getattr(sys, "frozen", False)

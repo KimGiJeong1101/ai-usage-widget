@@ -1187,11 +1187,14 @@
     }
     applyTheme(data.theme);
     document.getElementById("about-version").textContent = `v${data.version}`;
-    multiService = !!(data.dev || data.preview);
+    multiService = !!data.multi_service;
     if (multiService) {
       document.getElementById("panel").classList.add("multi-service");
       document.getElementById("btn-codex").disabled = false;
       document.querySelector("#btn-codex .soon").hidden = true;
+    }
+    // 제목 앞의 "개발용"·"검증용" 표시는 정식 빌드에서는 붙이지 않는다.
+    if (data.dev || data.preview) {
       document.querySelectorAll(".v2-title").forEach((title) => {
         const label = document.createElement("span");
         label.dataset.i18n = data.preview ? "common.preview" : "common.dev";

@@ -898,6 +898,7 @@ class _UsageApi:
             "logged_out": self._logged_out,
             "dev": runtime.dev,
             "preview": runtime.preview,
+            "multi_service": runtime.multi_service(),
             "service": runtime.service,
             "screen": self._screen,
             "version": __version__,

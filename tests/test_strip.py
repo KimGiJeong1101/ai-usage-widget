@@ -12,11 +12,18 @@ from types import SimpleNamespace
 import pytest
 
 from usage_widget import config as config_mod
-from usage_widget import main, webui
+from usage_widget import main, runtime, webui
 from usage_widget.config import Config
 from usage_widget.fetcher import LimitInfo, UsageData
 from usage_widget.tray_icon import build_icon_image, build_logo_image
 from tests.test_focus_or_create import _FakeWindow
+
+
+@pytest.fixture(autouse=True)
+def claude_only_official(monkeypatch):
+    # Claude만 쓰는 정식 흐름(지금은 macOS)을 검사한다. Windows 정식은 Codex까지 쓰는
+    # 여러 서비스 흐름이고, 그 흐름은 runtime.dev를 켠 테스트들이 같은 코드로 검사한다.
+    monkeypatch.setattr(runtime, "official_codex", False)
 
 
 @pytest.fixture(autouse=True)

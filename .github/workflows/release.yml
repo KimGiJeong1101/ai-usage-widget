@@ -31,11 +31,40 @@ jobs:
           $version = "${{ github.ref_name }}" -replace '^v', ''
           echo "VERSION=$version" >> $env:GITHUB_ENV
 
+      - name: Fetch the Codex App Server
+        # Codex usage is read through OpenAI's official App Server, bundled
+        # into the exe so users don't need Codex installed (Windows only for
+        # now; macOS still shows Codex as "coming soon"). Pinned to one
+        # release and checked by SHA-256 -- any mismatch stops the build.
+        # Same files and hashes as scripts/build_windows_preview.py. The
+        # Codex repo is Apache-2.0, so its LICENSE and NOTICE ship alongside.
+        env:
+          CODEX_TAG: rust-v0.178.0
+        run: |
+          New-Item -ItemType Directory -Force codex-server, codex | Out-Null
+          Invoke-WebRequest "https://github.com/openai/codex/releases/download/$env:CODEX_TAG/codex-app-server-x86_64-pc-windows-msvc.exe.zip" -OutFile codex-server/server.zip
+          Invoke-WebRequest "https://raw.githubusercontent.com/openai/codex/$env:CODEX_TAG/LICENSE" -OutFile codex/LICENSE
+          Invoke-WebRequest "https://raw.githubusercontent.com/openai/codex/$env:CODEX_TAG/NOTICE" -OutFile codex/NOTICE
+          Expand-Archive codex-server/server.zip -DestinationPath codex-server
+          $expected = @{
+            "codex-server/server.zip" = "ef68bf53e24a2dbc3c8b3c144b3da03f1c670695d7777bed8cf5cb41ce18df2a"
+            "codex-server/codex-app-server-x86_64-pc-windows-msvc.exe" = "688b4328e649dd6885f31b16161bde27a26e0a58f4a992d0a696962c2b526c99"
+            "codex/LICENSE" = "d17f227e4df5da1600391338865ce0f3055211760a36688f816941d58232d8dc"
+            "codex/NOTICE" = "9d71575ecfd9a843fc1677b0efb08053c6ba9fd686a0de1a6f5382fd3c220915"
+          }
+          foreach ($path in $expected.Keys) {
+            $actual = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
+            if ($actual -ne $expected[$path]) { throw "SHA-256 mismatch: $path ($actual)" }
+          }
+
       - name: Build with PyInstaller
         run: >
           pyinstaller --onefile --windowed --name ClaudeUsageWidget
           --icon installer/icon/ClaudeUsageWidget.ico
           --add-data "usage_widget/assets;usage_widget/assets"
+          --add-binary "codex-server/codex-app-server-x86_64-pc-windows-msvc.exe;codex"
+          --add-data "codex/LICENSE;codex"
+          --add-data "codex/NOTICE;codex"
           run.py
 
       - name: Zip the portable build
@@ -44,9 +73,11 @@ jobs:
         # to stay exactly that on every release. The versioned copy
         # alongside it is just so a human looking at a downloaded file (or
         # the Releases page) can tell which build it actually is.
+        # codex/LICENSE and codex/NOTICE ride along; self_update.py only
+        # takes the .exe out of the zip, so they don't affect updates.
         run: |
-          Compress-Archive -Path dist/ClaudeUsageWidget.exe -DestinationPath ClaudeUsageWidget-win.zip
-          Compress-Archive -Path dist/ClaudeUsageWidget.exe -DestinationPath "ClaudeUsageWidget-$env:VERSION-win.zip"
+          Compress-Archive -Path dist/ClaudeUsageWidget.exe, codex -DestinationPath ClaudeUsageWidget-win.zip
+          Compress-Archive -Path dist/ClaudeUsageWidget.exe, codex -DestinationPath "ClaudeUsageWidget-$env:VERSION-win.zip"
 
       - name: Build MSI installer
         # Pinned to WiX v5 (pre-6): v6+ added an Open Source Maintenance Fee

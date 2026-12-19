@@ -96,6 +96,26 @@ def test_preview_isolated_without_dev_switch(monkeypatch, tmp_path):
     assert paths.usage_history_path().name == "codex_usage_history.sqlite3"
 
 
+@pytest.mark.parametrize("windows", [True, False])
+def test_official_build_enables_codex_only_on_windows(monkeypatch, tmp_path, windows):
+    from usage_widget import codex_fetcher
+
+    monkeypatch.setattr(runtime, "official_codex", windows)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    monkeypatch.setattr(paths, "user_data_dir", lambda name, author: tmp_path / name)
+    runtime.configure([])
+    assert runtime.multi_service() is windows
+    # Codex를 켜도 정식 데이터 폴더는 그대로라 기존 로그인·설정·기록이 남는다.
+    assert runtime.app_name() == "ClaudeUsageWidget"
+    if windows:
+        assert codex_fetcher._home() == tmp_path / "ClaudeUsageWidget" / "codex"
+        assert codex_fetcher._executable().parent == tmp_path / "codex"
+    else:
+        with pytest.raises(codex_fetcher.CodexError, match="codex.unavailable"):
+            codex_fetcher._home()
+
+
 def test_dev_exe_cannot_replace_or_clean_up_files(monkeypatch):
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(self_update, "_current_exe_path", lambda: pytest.fail("실행 파일 접근"))

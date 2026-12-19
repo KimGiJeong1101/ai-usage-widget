@@ -9,8 +9,15 @@
 
 import pytest
 
-from usage_widget import main
+from usage_widget import main, runtime
 from usage_widget.fetcher import AccountInfo, SessionExpiredError, UsageData
+
+
+@pytest.fixture(autouse=True)
+def claude_only_official(monkeypatch):
+    # Claude만 쓰는 정식 흐름(지금은 macOS)을 검사한다. Windows 정식은 Codex까지 쓰는
+    # 여러 서비스 흐름이고, 그 흐름은 runtime.dev를 켠 테스트들이 같은 코드로 검사한다.
+    monkeypatch.setattr(runtime, "official_codex", False)
 
 
 @pytest.fixture
