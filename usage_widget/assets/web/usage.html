@@ -158,6 +158,8 @@
   .autosave-hint { font-size: 11px; color: var(--muted); margin: 6px 4px 0; }
   .autosave-hint.saved { color: var(--green); }
   .autosave-hint.failed { color: var(--red); }
+  .about { font-size: 11px; color: var(--muted); margin: 14px 4px 0; text-align: center; }
+  .about a { color: inherit; }
   /* 체크박스를 토글 스위치 모양으로 -- 실제로는 그대로 <input type=checkbox>다. */
   .switch {
     appearance: none; -webkit-appearance: none; flex: none; width: 38px; height: 22px; margin: 0;
@@ -346,6 +348,7 @@
         </div>
       </div>
       <div class="autosave-hint on-glass" id="autosave-hint" data-i18n="settings.autosave_hint">변경 사항은 바로 저장됩니다</div>
+      <div class="about on-glass">Claude Usage Widget <span id="about-version"></span> · <a href="#" id="btn-releases">GitHub</a></div>
     </div>
   </section>
 
@@ -830,6 +833,11 @@
 
   document.querySelectorAll(".js-gear").forEach((b) => b.addEventListener("click", () => showScreen("settings")));
   document.getElementById("btn-back").addEventListener("click", () => showScreen(homeScreen()));
+  document.getElementById("btn-releases").addEventListener("click", (ev) => {
+    // 팝업 안에서 페이지를 바꾸지 않고 기본 브라우저로 연다.
+    ev.preventDefault();
+    window.pywebview.api.open_releases();
+  });
 
   // ---- 고정·닫기 (사용량·로그인 안내 화면이 같은 상태를 나눠 쓴다) ----
   let pinned = false;
@@ -1178,6 +1186,7 @@
       applyGlassOpacity(data.opacity, GLASS_LOW, GLASS_HIGH);
     }
     applyTheme(data.theme);
+    document.getElementById("about-version").textContent = `v${data.version}`;
     multiService = !!(data.dev || data.preview);
     if (multiService) {
       document.getElementById("panel").classList.add("multi-service");

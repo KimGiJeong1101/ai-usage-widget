@@ -24,6 +24,7 @@ import json
 import os
 import sys
 import threading
+import webbrowser
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
@@ -31,11 +32,12 @@ from typing import Callable, Optional
 import webview
 from webview.window import FixPoint
 
-from usage_widget import autostart, i18n, runtime
+from usage_widget import __version__, autostart, i18n, runtime
 from usage_widget.config import DEFAULT_THEME, THEMES, Config
 from usage_widget.fetcher import AccountInfo, LimitInfo, UsageData
 from usage_widget.paths import usage_history_path
 from usage_widget.tray_icon import DEFAULT_STYLE, STYLES, build_icon_image
+from usage_widget.update_check import RELEASES_URL
 from usage_widget.usage_history import Outlook, UsageHistory
 
 _ASSET_DIR = Path(__file__).parent / "assets" / "web"
@@ -898,6 +900,7 @@ class _UsageApi:
             "preview": runtime.preview,
             "service": runtime.service,
             "screen": self._screen,
+            "version": __version__,
             # 계정 정보를 아직 못 가져왔으면 None -- 화면은 제목 아래 계정 줄을 숨긴다.
             "account": (
                 {"email": self._account.email, "name": self._account.name, "organization": self._account.organization}
@@ -944,6 +947,9 @@ class _UsageApi:
         if change_account and (self._logged_out or service != runtime.service):
             return
         self._on_switch(service, change_account)
+
+    def open_releases(self) -> None:
+        webbrowser.open(RELEASES_URL)
 
     def toggle_strip(self) -> Optional[bool]:
         """머리줄의 "미니 모드" 버튼. 바뀐 뒤 띠가 보이는지를 돌려준다."""

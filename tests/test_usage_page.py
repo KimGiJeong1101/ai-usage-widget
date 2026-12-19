@@ -62,6 +62,7 @@ window.pywebview = {
     switch_account: () => { window.__switchCalls += 1; },
     connect_service: (service, change) => { window.__connection = [service, change]; },
     logout: () => { window.__logoutCalls += 1; },
+    open_releases: () => { window.__releasesCalls = (window.__releasesCalls || 0) + 1; },
     toggle_strip: async () => { window.__stripVisible = !window.__stripVisible; return window.__stripVisible; },
   },
 };
@@ -500,6 +501,16 @@ def test_back_from_settings_goes_to_login_screen_when_logged_out(open_page):
     page = open_page(initial, ready="!document.getElementById('scr-set').hidden")
     page.click("#btn-back")
     assert page.locator("#scr-out").is_visible()
+
+
+def test_settings_shows_version_and_opens_releases(open_page):
+    initial = {**_initial(NO_HISTORY), "screen": "settings", "settings": _SETTINGS, "version": "9.8.7"}
+    page = open_page(initial, ready="!document.getElementById('scr-set').hidden")
+
+    assert page.locator(".about").inner_text() == "Claude Usage Widget v9.8.7 · GitHub"
+    page.click("#btn-releases")
+    assert page.evaluate("window.__releasesCalls") == 1
+    assert not page.evaluate("location.hash"), "팝업 안에서 링크로 이동했다"
 
 
 _SETTINGS = {
