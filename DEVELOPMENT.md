@@ -160,7 +160,7 @@ Codex는 기본 브라우저 탭만 닫으면 위젯이 취소를 바로 감지�
 
 ## 6. 기획/진행 메모 (`notes/`)
 
-`notes/claude-usage-widget-plan.md`(이 프로젝트의 기획/진행 메모)는 공개 저장소에 올릴
+`notes/ai-usage-widget-plan.md`(이 프로젝트의 기획/진행 메모)는 공개 저장소에 올릴
 내용이 아니라서, `usage_widget` 저장소 안에 있지만 **별도의 private GitHub 저장소로
 독립적으로 관리**됩니다 (`notes/` 자체가 자기만의 `.git`을 가진 중첩 저장소이고,
 바깥쪽 `usage_widget` 저장소의 `.gitignore`가 `notes/`를 통째로 무시합니다).
@@ -224,7 +224,7 @@ Playwright의 번들 Chromium으로 HTML을 띄우므로 3번의 `playwright ins
 | 저장소 | 위치 | 성격 |
 | --- | --- | --- |
 | `ai-usage-widget` | 프로젝트 루트 (`usage_widget/`) | 공개, 코드/README 등 |
-| `claude-usage-widget-notes` | `notes/` 하위 폴더 | 비공개, 기획 메모(`claude-usage-widget-plan.md`) |
+| `ai-usage-widget-notes` | `notes/` 하위 폴더 | 비공개, 기획 메모(`ai-usage-widget-plan.md`) |
 
 `notes/`는 바깥쪽 저장소가 완전히 무시(`.gitignore`)하고 있어서, 코드 쪽에서
 `git add -A`/`git commit`을 해도 `notes/` 안의 변경사항은 전혀 영향을 안 받습니다.
@@ -250,7 +250,7 @@ git commit -m "무엇을 왜 고쳤는지"
 git push
 ```
 
-`notes/claude-usage-widget-plan.md`를 고쳤다면 (별도로):
+`notes/ai-usage-widget-plan.md`를 고쳤다면 (별도로):
 
 ```bash
 cd notes

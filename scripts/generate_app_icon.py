@@ -11,7 +11,7 @@ Only produces the Windows .ico (Pillow can write multi-resolution .ico
 directly). macOS's .icns is built in CI from the master PNG using the
 platform's own sips/iconutil (see .github/workflows/release.yml) -- those
 tools only exist on macOS, matching the project's no-local-Mac approach
-(see claude-usage-widget-plan.md section 10.1).
+(see ai-usage-widget-plan.md section 10.1).
 """
 
 from pathlib import Path

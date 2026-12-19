@@ -3,7 +3,7 @@ name: Release
 # Builds Windows + macOS standalone builds and publishes them to a GitHub
 # Release whenever a "v*" tag is pushed (e.g. v0.1.0). macOS is built on
 # GitHub's own macos-latest runner -- a real Mac -- so no local Mac is
-# needed. See claude-usage-widget-plan.md section 10 for the full plan.
+# needed. See ai-usage-widget-plan.md section 10 for the full plan.
 
 on:
   push:
@@ -51,7 +51,7 @@ jobs:
       - name: Build MSI installer
         # Pinned to WiX v5 (pre-6): v6+ added an Open Source Maintenance Fee
         # EULA gate that isn't appropriate to auto-accept in CI for a
-        # company-adjacent project -- see claude-usage-widget-plan.md
+        # company-adjacent project -- see ai-usage-widget-plan.md
         # section 10.
         run: |
           dotnet tool install --global wix --version 5.0.2
@@ -86,7 +86,7 @@ jobs:
       - name: Generate macOS app icon (.icns)
         # sips/iconutil are macOS-native, so this (like the .dmg packaging
         # below) only runs here on the macos-latest runner -- no local Mac
-        # needed, matching the approach in claude-usage-widget-plan.md
+        # needed, matching the approach in ai-usage-widget-plan.md
         # section 10.1. Source is the same master PNG used for the Windows
         # .ico (installer/icon/app_icon.png, see scripts/generate_app_icon.py).
         run: |

@@ -3,7 +3,7 @@
   WiX v4/v5 source for the Windows .msi installer. Installs per-user (no
   admin rights / UAC prompt needed) into %LocalAppData%\Programs, adds a
   Start Menu shortcut, and registers a normal uninstall entry automatically
-  (standard MSI behavior). See claude-usage-widget-plan.md section 10.
+  (standard MSI behavior). See ai-usage-widget-plan.md section 10.
 
   Pinned to WiX v5 (pre-6): v6+ added an Open Source Maintenance Fee EULA
   gate that isn't appropriate to auto-accept in CI for a company-adjacent
