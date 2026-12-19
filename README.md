@@ -1,17 +1,17 @@
 <div align="center">
 
-# Claude Usage Widget
+# AI Usage Widget
 
-**claude.ai 세션 / 주간 사용량을, 창을 열어보지 않고도 작업표시줄·메뉴바 한 번의 시선으로**
+**AI 서비스(Claude 지원, Codex 준비 중)의 세션 / 주간 사용량을, 창을 열어보지 않고도 작업표시줄·메뉴바 한 번의 시선으로**
 
-[![Latest Release](https://img.shields.io/github/v/release/KimGiJeong1101/claude-usage-widget?label=release&color=4a9eff&style=flat-square)](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest)
-[![Build](https://img.shields.io/github/actions/workflow/status/KimGiJeong1101/claude-usage-widget/release.yml?label=build&style=flat-square)](https://github.com/KimGiJeong1101/claude-usage-widget/actions/workflows/release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/KimGiJeong1101/ai-usage-widget?label=release&color=4a9eff&style=flat-square)](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/KimGiJeong1101/ai-usage-widget/release.yml?label=build&style=flat-square)](https://github.com/KimGiJeong1101/ai-usage-widget/actions/workflows/release.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-6e6e6e?style=flat-square)](#-다운로드)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 
 <br>
 
-<img src="docs/screenshot.png" width="420" alt="Claude Usage Widget 사용량 팝업">
+<img src="docs/screenshot.png" width="420" alt="AI Usage Widget 사용량 팝업">
 
 </div>
 
@@ -175,7 +175,7 @@ PC를 켤 때 자동으로 실행할지 여부를 설정에서 켜고 끌 수 �
 <tr>
 <td align="center" width="50%">
 <img src="docs/screenshot-settings.png" width="260" alt="설정 화면"><br>
-<sub>설정 — 팝업 아래 톱니로 같은 창에서 엽니다. 언어 / 테마 / 트레이 아이콘 / (Windows) 투명도 / 자동갱신 주기 / (Windows) 자동 실행 / 한도 리셋 알림</sub>
+<sub>설정 — 팝업 아래 톱니로 같은 창에서 엽니다. 언어 / 테마 / 트레이 아이콘 / (Windows) 투명도 / 자동갱신 주기 / (Windows) 자동 실행 / 한도 리셋 알림. 맨 아래에 현재 버전과 GitHub 링크</sub>
 </td>
 <td align="center" width="50%">
 <img src="docs/screenshot-account.png" width="260" alt="계정 메뉴"><br>
@@ -206,10 +206,10 @@ Python 설치 없이 바로 쓸 수 있는 빌드입니다. 아래 링크는 항
 
 | OS | 형식 | 다운로드 |
 | :---: | :---: | :---: |
-| 💻 Windows | 설치형 (.msi, 시작 메뉴·바탕화면 바로가기 생성) | **[다운로드](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest/download/ClaudeUsageWidget.msi)** |
-| 💻 Windows | 포터블 (.zip) | **[다운로드](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest/download/ClaudeUsageWidget-win.zip)** |
-| 🍎 macOS (Apple Silicon) | 디스크 이미지 (.dmg) | **[다운로드](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.dmg)** |
-| 🍎 macOS (Apple Silicon) | 앱 번들 (.zip) | **[다운로드](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.zip)** |
+| 💻 Windows | 설치형 (.msi, 시작 메뉴·바탕화면 바로가기 생성) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget.msi)** |
+| 💻 Windows | 포터블 (.zip) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-win.zip)** |
+| 🍎 macOS (Apple Silicon) | 디스크 이미지 (.dmg) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.dmg)** |
+| 🍎 macOS (Apple Silicon) | 앱 번들 (.zip) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.zip)** |
 
 </div>
 
@@ -294,7 +294,7 @@ Codex는 준비 중입니다. 창을 닫아도 트레이 아이콘을 눌러 다
 
 ```mermaid
 flowchart TB
-    subgraph Proc["claude-usage-widget.exe (하나의 파이썬 프로세스)"]
+    subgraph Proc["ClaudeUsageWidget.exe (하나의 파이썬 프로세스)"]
         Splash["시작 로딩 화면\n(pywebview)"]
         Tray["트레이 아이콘\n(pystray)"]
         Strip["(Windows) 미니 모드\n(pywebview)"]
@@ -429,7 +429,7 @@ flowchart TD
 - 릴리즈에는 `ClaudeUsageWidget-win.zip`처럼 고정된 이름(자동 업데이트/README
   다운로드 링크가 항상 최신을 가리키기 위해 절대 안 바뀌는 이름)과, 사람이 알아보기
   쉽게 버전이 붙은 사본(`ClaudeUsageWidget-0.5.6-win.zip`)이 같이 올라갑니다. 후자는
-  [Releases 페이지](https://github.com/KimGiJeong1101/claude-usage-widget/releases)에서만
+  [Releases 페이지](https://github.com/KimGiJeong1101/ai-usage-widget/releases)에서만
   볼 수 있습니다.
 - 실행하면 로그인 확인/첫 사용량 조회가 끝나기 전까지 트레이 아이콘 자체가 아직
   존재하지 않아 화면에 아무것도 안 뜨는 구간이 있었는데, 그 몇 초 동안 보여줄 작은

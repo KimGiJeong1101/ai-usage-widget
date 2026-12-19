@@ -1547,7 +1547,7 @@ def show_splash(lang: str, service: str = "none") -> webview.Window:
     들고 있다가, 시작 과정이 끝나면 스스로 닫는다."""
     width, height = 260, 220
     glass = _glass_mode()
-    title = i18n.service_title(service, lang) if runtime.multi_service() else "Claude Usage Widget"
+    title = i18n.service_title(service, lang) if runtime.multi_service() else "AI Usage Widget"
     window = _new_window(
         title, "splash.html", _SplashApi(lang, glass, title), width, height,
         _position_centered(width, height), glass,

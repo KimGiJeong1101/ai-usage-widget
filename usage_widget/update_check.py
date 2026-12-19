@@ -22,7 +22,7 @@ import truststore
 
 from usage_widget import __version__
 
-_REPO = "KimGiJeong1101/claude-usage-widget"
+_REPO = "KimGiJeong1101/ai-usage-widget"
 _API_URL = f"https://api.github.com/repos/{_REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{_REPO}/releases/latest"
 

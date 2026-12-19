@@ -1,7 +1,7 @@
 [project]
 name = "usage-widget"
 dynamic = ["version"]
-description = "Desktop tray widget showing Claude.ai session/weekly usage limits"
+description = "Desktop tray widget showing AI service (Claude, Codex) session/weekly usage limits"
 requires-python = ">=3.10"
 dependencies = [
     "pystray>=0.19",

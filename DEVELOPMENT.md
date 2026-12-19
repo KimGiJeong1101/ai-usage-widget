@@ -19,8 +19,8 @@
 ## 2. 클론 & 가상환경
 
 ```bash
-git clone https://github.com/KimGiJeong1101/claude-usage-widget.git
-cd claude-usage-widget
+git clone https://github.com/KimGiJeong1101/ai-usage-widget.git
+cd ai-usage-widget
 
 python -m venv .venv
 .venv\Scripts\activate      # Windows
@@ -168,7 +168,7 @@ Codex는 기본 브라우저 탭만 닫으면 위젯이 취소를 바로 감지�
 그래서 `usage_widget`을 클론하는 것과는 별개로, `notes/`는 따로 클론해야 합니다:
 
 ```bash
-cd claude-usage-widget          # usage_widget 저장소 루트
+cd ai-usage-widget              # usage_widget 저장소 루트
 git clone <notes 저장소 URL> notes
 ```
 
@@ -223,7 +223,7 @@ Playwright의 번들 Chromium으로 HTML을 띄우므로 3번의 `playwright ins
 
 | 저장소 | 위치 | 성격 |
 | --- | --- | --- |
-| `claude-usage-widget` | 프로젝트 루트 (`usage_widget/`) | 공개, 코드/README 등 |
+| `ai-usage-widget` | 프로젝트 루트 (`usage_widget/`) | 공개, 코드/README 등 |
 | `claude-usage-widget-notes` | `notes/` 하위 폴더 | 비공개, 기획 메모(`claude-usage-widget-plan.md`) |
 
 `notes/`는 바깥쪽 저장소가 완전히 무시(`.gitignore`)하고 있어서, 코드 쪽에서

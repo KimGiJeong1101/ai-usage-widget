@@ -507,7 +507,7 @@ def test_settings_shows_version_and_opens_releases(open_page):
     initial = {**_initial(NO_HISTORY), "screen": "settings", "settings": _SETTINGS, "version": "9.8.7"}
     page = open_page(initial, ready="!document.getElementById('scr-set').hidden")
 
-    assert page.locator(".about").inner_text() == "Claude Usage Widget v9.8.7 · GitHub"
+    assert page.locator(".about").inner_text() == "AI Usage Widget v9.8.7 · GitHub"
     page.click("#btn-releases")
     assert page.evaluate("window.__releasesCalls") == 1
     assert not page.evaluate("location.hash"), "팝업 안에서 링크로 이동했다"

@@ -1,7 +1,9 @@
-# Claude Usage Widget
+# AI Usage Widget
 
-claude.ai의 사용량 한도(5시간 세션, 주간)를 트레이 아이콘과 팝업으로 보여주는
-Windows·macOS 데스크톱 위젯. 혼자 개발하는 공개 저장소다.
+AI 서비스(claude.ai, Codex)의 사용량 한도(5시간 세션, 주간)를 트레이 아이콘과 팝업으로 보여주는
+Windows·macOS 데스크톱 위젯. 정식 빌드는 Claude만 켜져 있고 Codex는 개발용(`--dev`)·검증용 빌드에서만 켜진다.
+예전 이름은 Claude Usage Widget이고, 데이터 폴더·exe·릴리즈 파일 이름의 `ClaudeUsageWidget`은
+기존 사용자 호환 때문에 그대로 둔다. 혼자 개발하는 공개 저장소다.
 사람용 개발 안내는 DEVELOPMENT.md, 사용자 안내는 README.md(영문 README.en.md)에 있다.
 
 ## 기술 스택

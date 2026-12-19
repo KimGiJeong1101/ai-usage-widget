@@ -44,8 +44,8 @@ def preview_installer():
     for item in package.findall("{*}Component"):
         item.set("Guid", str(uuid.uuid5(key, item.get("Id"))))
     for item in package.iter():
-        if item.get("Name") == "Claude Usage Widget":
-            item.set("Name", "Claude Usage Widget Preview")
+        if item.get("Name") == "AI Usage Widget":
+            item.set("Name", "AI Usage Widget Preview")
         if item.get("Id") == "INSTALLFOLDER":
             item.set("Name", "ClaudeUsageWidgetPreview")
     for item in package.findall(".//{*}RegistryValue"):

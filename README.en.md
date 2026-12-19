@@ -1,17 +1,17 @@
 <div align="center">
 
-# Claude Usage Widget
+# AI Usage Widget
 
-**Your claude.ai session / weekly usage, one glance at the taskbar or menu bar away — no window to open**
+**Your AI session / weekly usage (Claude now, Codex coming soon), one glance at the taskbar or menu bar away — no window to open**
 
-[![Latest Release](https://img.shields.io/github/v/release/KimGiJeong1101/claude-usage-widget?label=release&color=4a9eff&style=flat-square)](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest)
-[![Build](https://img.shields.io/github/actions/workflow/status/KimGiJeong1101/claude-usage-widget/release.yml?label=build&style=flat-square)](https://github.com/KimGiJeong1101/claude-usage-widget/actions/workflows/release.yml)
+[![Latest Release](https://img.shields.io/github/v/release/KimGiJeong1101/ai-usage-widget?label=release&color=4a9eff&style=flat-square)](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/KimGiJeong1101/ai-usage-widget/release.yml?label=build&style=flat-square)](https://github.com/KimGiJeong1101/ai-usage-widget/actions/workflows/release.yml)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-6e6e6e?style=flat-square)](#-download)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 
 <br>
 
-<img src="docs/screenshot.png" width="420" alt="Claude Usage Widget usage popup">
+<img src="docs/screenshot.png" width="420" alt="AI Usage Widget usage popup">
 
 </div>
 
@@ -175,7 +175,7 @@ Detects if it's already running and quits quietly after letting you know, instea
 <tr>
 <td align="center" width="50%">
 <img src="docs/screenshot-settings.png" width="260" alt="Settings screen"><br>
-<sub>Settings — opened from the gear in the same window. Language / theme / tray icon / (Windows) opacity / auto-refresh interval / (Windows) launch at startup / limit reset alert</sub>
+<sub>Settings — opened from the gear in the same window. Language / theme / tray icon / (Windows) opacity / auto-refresh interval / (Windows) launch at startup / limit reset alert. Current version and a GitHub link at the bottom</sub>
 </td>
 <td align="center" width="50%">
 <img src="docs/screenshot-account.png" width="260" alt="Account menu"><br>
@@ -208,10 +208,10 @@ No Python install needed — these are ready-to-run builds. The links below alwa
 
 | OS | Format | Download |
 | :---: | :---: | :---: |
-| 💻 Windows | Installer (.msi, adds Start Menu / desktop shortcuts) | **[Download](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest/download/ClaudeUsageWidget.msi)** |
-| 💻 Windows | Portable (.zip) | **[Download](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest/download/ClaudeUsageWidget-win.zip)** |
-| 🍎 macOS (Apple Silicon) | Disk image (.dmg) | **[Download](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.dmg)** |
-| 🍎 macOS (Apple Silicon) | App bundle (.zip) | **[Download](https://github.com/KimGiJeong1101/claude-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.zip)** |
+| 💻 Windows | Installer (.msi, adds Start Menu / desktop shortcuts) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget.msi)** |
+| 💻 Windows | Portable (.zip) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-win.zip)** |
+| 🍎 macOS (Apple Silicon) | Disk image (.dmg) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.dmg)** |
+| 🍎 macOS (Apple Silicon) | App bundle (.zip) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.zip)** |
 
 </div>
 
@@ -296,7 +296,7 @@ Each failure adds a line to the file below (the last 200 lines are kept). Please
 
 ```mermaid
 flowchart TB
-    subgraph Proc["claude-usage-widget.exe (one Python process)"]
+    subgraph Proc["ClaudeUsageWidget.exe (one Python process)"]
         Splash["Startup loading screen\n(pywebview)"]
         Tray["Tray icon\n(pystray)"]
         Strip["(Windows) mini mode\n(pywebview)"]
@@ -445,7 +445,7 @@ different crash found in real use. More detail below.
   never renamed, since the auto-updater and README download links depend on it
   always pointing at the latest release) and a versioned copy
   (`ClaudeUsageWidget-0.5.6-win.zip`) for humans to tell builds apart. The latter
-  is only visible on the [Releases page](https://github.com/KimGiJeong1101/claude-usage-widget/releases).
+  is only visible on the [Releases page](https://github.com/KimGiJeong1101/ai-usage-widget/releases).
 - There used to be a gap right after launch — before the login check and first
   usage fetch finished, the tray icon didn't exist yet, so nothing showed up on
   screen at all. A small loading screen now covers that gap: the check/fetch
