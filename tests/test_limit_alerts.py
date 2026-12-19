@@ -130,8 +130,12 @@ def test_first_refresh_never_alerts(reset_state):
     assert icon.notifications == [], "비교할 이전 값이 없는데 알렸다"
 
 
-def test_account_change_clears_reset_state(reset_state, monkeypatch):
+def test_account_change_clears_reset_state(reset_state, monkeypatch, tmp_path):
     # 90% 쓴 계정에서 로그아웃한 뒤 10% 쓴 계정으로 들어오면 리셋이 아니다.
+    # 로그아웃은 설정 파일에 마지막 서비스를 저장하므로 실제 사용자 설정 대신 임시 파일에 쓴다.
+    from usage_widget import config as config_mod
+
+    monkeypatch.setattr(config_mod, "config_path", lambda: tmp_path / "config.json")
     icon = _FakeIcon()
     main._notify_limit_resets(icon, _usage(session=90, weekly_all=10))
     monkeypatch.setattr(main, "session_state_path", lambda: _NoFile())
