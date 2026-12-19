@@ -192,7 +192,9 @@ Detects if it's already running and quits quietly after letting you know, instea
 <br><br>
 
 <img src="docs/screenshot-splash.png" width="220" alt="Startup loading screen"><br>
-<sub>A brief loading screen right after launch — a tray notification confirms it once more as it fades out</sub>
+<sub>If you have no saved session, choose **Log in with Claude**. Codex is coming soon. If you close the picker, click the tray icon to reopen it. Once signed in, the widget uses your saved session.
+
+<img src="docs/screenshot-services.png" width="300" alt="Service picker with Claude login and Codex coming soon">
 
 <sub>(Screenshots show the Korean UI, the app's default language)</sub>
 
@@ -219,7 +221,7 @@ No Python install needed — these are ready-to-run builds. The links below alwa
 > **The macOS build hasn't been verified on a real Mac yet, and it's currently Apple Silicon (M1+) only.** GitHub Actions' `macos-latest` runner is arm64, so that's what the build comes out as — it won't run at all on an Intel Mac (wrong architecture). If you run into trouble on macOS, please open an issue.
 
 > [!IMPORTANT]
-> **Google Chrome needs to actually be installed for the first login.** Getting past claude.ai's bot protection requires a real Chrome network stack (see [Architecture](#-architecture) for why), so the login window that opens on first run is Playwright launching the system's actual installed Chrome. Without it, login fails quietly and **the app can look like it launched and did nothing at all — no tray icon, no error** — install Chrome and try again (from v0.3.8 onward, an error dialog appears instead).
+> **Claude login requires Google Chrome.** Choose **Log in with Claude** to open the installed browser.
 
 <details>
 <summary><b>Seeing a warning when you run it?</b></summary>
@@ -374,7 +376,7 @@ different crash found in real use. More detail below.
 - So this project replicates the unofficial endpoint the claude.ai web app itself calls
   internally (`/api/organizations/{org_id}/usage`). **It can stop working any time
   claude.ai changes its UI or internals.**
-- A real browser window (Chrome) only opens for the very first login; the session
+- Chrome opens when you choose **Log in with Claude**; the session
   cookie it saves is what drives every refresh after that. No account credentials
   are ever stored, and the session cookie lives only in the local per-user data
   folder (the OS's standard path).
