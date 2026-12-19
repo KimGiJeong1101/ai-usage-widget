@@ -64,6 +64,30 @@ def _texts(page):
     return page.locator("#strip .k, #strip b.v, #strip .left, #strip .msg").all_inner_texts()
 
 
+@pytest.mark.parametrize("lang", ["ko", "en", "ja", "zh-CN"])
+def test_service_label_keeps_width(open_strip, lang):
+    state = {"state": "usage", "session": 81, "week": 13, "language": lang}
+    page = open_strip({**state, "service": "claude"})
+    page.evaluate("document.fonts.ready")
+    widths = []
+    for service in ("claude", "codex"):
+        page.evaluate("s => window.__pushStrip(s)", {**state, "service": service})
+        assert page.locator(".service").all_inner_texts() == [service.capitalize()]
+        widths.append(page.evaluate("window.__calls.fit.at(-1)"))
+    assert widths[0] == widths[1]
+    page.evaluate("window.__pushStrip({state:'logged_out',action:'login'})")
+    assert page.locator(".service").count() == 0
+
+
+def test_codex_label_and_values_change_together(open_strip):
+    page = open_strip({"state": "usage", "service": "codex", "session": 81, "week": 13, "language": "ko"})
+    assert "Codex" in page.locator("#strip").inner_text()
+    assert _texts(page) == ["세션", "81%", "주간", "13%"]
+    page.evaluate("window.__pushStrip({state:'usage', session:3, week:5, language:'ko'})")
+    assert "Codex" not in page.locator("#strip").inner_text()
+    assert _texts(page) == ["세션", "3%", "주간", "5%"]
+
+
 def test_usage_shows_session_and_weekly_with_severity_colors(open_strip):
     page = open_strip({"state": "usage", "session": 31, "week": 93, "failed": False, "language": "ko"})
 
@@ -90,6 +114,17 @@ def test_no_usage_states_show_message_not_zero(open_strip, state, text):
 
     assert _texts(page) == [text]
     assert page.locator("b.v").count() == 0
+
+
+def test_login_actions(open_strip):
+    page = open_strip({"state": "logged_out", "action": "login"})
+    assert _texts(page) == ["로그인하기"]
+    page.evaluate("window.__pushStrip({state:'logged_out',action:'relogin'})")
+    assert _texts(page) == ["다시 로그인"]
+    page.evaluate("window.__pushStrip({state:'login_pending',service:'claude'})")
+    assert _texts(page) == ["로그인 취소"]
+    page.evaluate("window.__pushStrip({state:'retry',service:'codex'})")
+    assert _texts(page) == ["조회 실패 · 다시 시도"]
 
 
 def test_click_opens_popup_but_drag_does_not(open_strip):

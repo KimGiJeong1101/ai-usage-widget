@@ -1,6 +1,6 @@
 """main.py의 시작할 때 첫 사용량 조회(_initial_fetch)를 확인한다.
 
-1. 세션이 없으면 로그인부터 하고, 로그인 창을 닫으면 _LoginCancelledError로 끝난다.
+1. 세션이 없으면 서비스 선택 전까지 브라우저를 열지 않는다.
 2. 일시적인 오류(네트워크 미연결, 5xx 등)는 간격을 두고 다시 시도한다 -- 예전엔
    한 번만 실패해도 앱이 "실행할 수 없습니다"를 띄우고 꺼졌다(자동 시작 직후
    Wi-Fi가 아직 안 붙은 경우 등).
@@ -36,23 +36,51 @@ def _fetch_sequence(*results):
     return fetch, calls
 
 
-def test_logs_in_first_when_no_saved_session(monkeypatch, fresh_state):
-    usage = UsageData(session_percent=10, week_percent=20)
-    login_calls = []
+def test_no_session_waits_for_service_choice(monkeypatch, fresh_state):
     monkeypatch.setattr(main, "has_saved_session", lambda: False)
-    monkeypatch.setattr(main, "login_and_save_session", lambda: login_calls.append(1) or True)
-    monkeypatch.setattr(main, "fetch_usage", lambda: usage)
-
-    assert main._initial_fetch(splash=None) is usage
-    assert len(login_calls) == 1
+    monkeypatch.setattr(main, "login_and_save_session", lambda: pytest.fail("자동 로그인"))
+    monkeypatch.setattr(main, "fetch_usage", lambda: pytest.fail("로그인 전 조회"))
+    assert main._initial_fetch(splash=None) is None
 
 
-def test_closing_login_window_raises_login_cancelled(monkeypatch, fresh_state):
-    monkeypatch.setattr(main, "has_saved_session", lambda: False)
+def test_tray_opens_service_picker_without_session(monkeypatch, fresh_state):
+    monkeypatch.setattr(main, "_logged_out", True)
+    monkeypatch.setattr(main, "_previous_update_failed", False)
+    opened = []
+    monkeypatch.setattr(main, "_open_popup", lambda icon, screen: opened.append(screen))
+    icon = _FakeIcon()
+    main._announce_started(icon)
+    assert icon.visible
+    assert opened == ["usage"]
+
+
+def test_cancel_claude_login_pauses_refresh(monkeypatch, fresh_state, tmp_path):
+    monkeypatch.setattr(main, "session_state_path", lambda: tmp_path / "session_state.json")
     monkeypatch.setattr(main, "login_and_save_session", lambda: False)
+    monkeypatch.setattr(main, "fetch_usage", lambda: pytest.fail("취소 후 조회"))
+    monkeypatch.setattr(main, "_last_limit_percents", {})
+    monkeypatch.setattr(main, "_update_icon", lambda icon: None)
+    monkeypatch.setattr(main.threading.Thread, "start", lambda thread: thread.run())
+    main._do_switch_account(None)
+    assert main._logged_out
 
-    with pytest.raises(main._LoginCancelledError):
-        main._initial_fetch(splash=None)
+
+def test_dev_login_reports_usage_failure_without_exposing_error(monkeypatch, fresh_state, tmp_path):
+    monkeypatch.setattr(main.runtime, "dev", True)
+    monkeypatch.setattr(main, "session_state_path", lambda: tmp_path / "session_state.json")
+    monkeypatch.setattr(main, "has_saved_session", lambda: False)
+    monkeypatch.setattr(main, "login_and_save_session", lambda **kwargs: True)
+    def fail(**kwargs):
+        raise RuntimeError("private details")
+    monkeypatch.setattr(main, "fetch_usage", fail)
+    monkeypatch.setattr(main, "_last_limit_percents", {})
+    monkeypatch.setattr(main, "_last_error", None)
+    monkeypatch.setattr(main, "_update_icon", lambda icon: None)
+    monkeypatch.setattr(main.threading.Thread, "start", lambda thread: thread.run())
+    monkeypatch.setattr(main.Config, "load", lambda: main.Config(language="ko"))
+    icon = _FakeIcon()
+    main._do_switch_account(icon)
+    assert icon.notifications == [main.i18n.t("connection.failed", "ko")]
 
 
 def test_transient_error_is_retried(monkeypatch, fresh_state):
@@ -113,6 +141,9 @@ def test_first_failure_callback_not_called_on_success(monkeypatch, fresh_state):
 
 
 class _FakeIcon:
+    def update_menu(self):
+        pass
+
     def __init__(self):
         self.icon = None
         self.title = None

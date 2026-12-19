@@ -43,7 +43,7 @@
         <line x1="18" y1="20" x2="18" y2="4"/>
       </svg>
     </div>
-    <div class="splash-name">Claude Usage Widget</div>
+    <div class="splash-name"></div>
     <div id="splash-status" data-i18n="splash.status">실행 중입니다...</div>
   </div>
 
@@ -57,6 +57,7 @@
       document.documentElement.classList.add("glass", `glass-${data.glass}`);
       applyGlassOpacity(data.opacity);
     }
+    document.querySelector(".splash-name").textContent = data.title;
     applyTheme(data.theme);
     applyI18n(data.language || "ko");
   });

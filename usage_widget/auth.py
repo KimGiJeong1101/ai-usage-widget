@@ -8,6 +8,7 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+from usage_widget import runtime
 from usage_widget.fetcher import browser_launch_lock
 from usage_widget.paths import session_state_path
 
@@ -25,7 +26,7 @@ def _has_session_cookie(context) -> bool:
     return any(c["name"] == SESSION_COOKIE_NAME for c in context.cookies())
 
 
-def login_and_save_session() -> bool:
+def login_and_save_session(*, session_path=None, cancel=None) -> bool:
     """진짜 브라우저 창을 하나 띄워서 사용자가 직접 claude.ai에 로그인하게
     하고, 로그인이 끝나면 그때 생긴 쿠키/localStorage를
     session_state_path()가 가리키는 파일에 저장한다.
@@ -52,9 +53,10 @@ def login_and_save_session() -> bool:
     # 그래서 "이 함수가 불리기 전부터 파일이 있었는지"와 "락을 기다리는
     # 사이에 다른 스레드가 방금 새로 만들었는지"를 구분해야 한다 -- 후자일
     # 때만 스킵해도 안전하다(그때는 정말로 막 로그인이 끝난 직후니까).
-    existed_before = session_state_path().exists()
+    path = session_path or session_state_path()
+    existed_before = path.exists()
     with browser_launch_lock:
-        if not existed_before and session_state_path().exists():
+        if not existed_before and path.exists():
             # 파일이 원래 없었는데 락을 기다리는 사이에 생겼다 -- 다른
             # 스레드가 방금 로그인을 끝냈다는 뜻이므로, 로그인 창을 또
             # 띄우지 않고 그냥 넘어간다.
@@ -72,7 +74,12 @@ def login_and_save_session() -> bool:
             try:
                 context = browser.new_context(viewport=None)
                 page = context.new_page()
-                page.goto(USAGE_URL)
+                try:
+                    page.goto(USAGE_URL)
+                except Exception:
+                    if cancel is not None and (cancel.is_set() or page.is_closed()):
+                        return False
+                    raise
 
                 # claude.ai는 로그인이 성공하면 "sessionKey"라는 쿠키를 만들어준다.
                 # "로그인 성공했는지"를 페이지 주소(URL)로 판단하지 않고 이 쿠키가
@@ -83,10 +90,16 @@ def login_and_save_session() -> bool:
                 deadline = time.monotonic() + LOGIN_TIMEOUT_SECONDS
                 try:
                     while not _has_session_cookie(context):
+                        if cancel is not None and (cancel.is_set() or page.is_closed()):
+                            return False
                         if time.monotonic() >= deadline:
+                            if cancel is not None:
+                                raise TimeoutError
                             return False  # 시간 안에 로그인 안 함 -- 아래 finally가 창을 닫는다
                         time.sleep(1)
                 except Exception:
+                    if cancel is not None and not (cancel.is_set() or page.is_closed() or not browser.is_connected()):
+                        raise
                     return False  # 로그인이 끝나기 전에 사용자가 브라우저 창을 닫아버린 경우
 
                 # 로그인이 끝나면 Settings > Usage 화면이 아니라 다른 화면(예: 채팅
@@ -95,9 +108,12 @@ def login_and_save_session() -> bool:
                 # claude.ai는 웹소켓이나 폴링 같은 백그라운드 통신을 끊임없이 계속
                 # 하기 때문에, 그보다 더 엄격한 "networkidle"(네트워크가 완전히
                 # 조용해질 때까지)을 기다리면 그냥 시간 초과로 실패한다.
-                page.goto(USAGE_URL)
+                # 개발용은 인증 직후의 화면 이동과 충돌해 저장까지 건너뛰지 않도록
+                # 세션을 바로 저장한다. 사용량은 이후 fetch_usage에서 별도로 확인한다.
+                if not runtime.multi_service():
+                    page.goto(USAGE_URL)
 
-                context.storage_state(path=str(session_state_path()))
+                context.storage_state(path=str(path))
                 return True
             finally:
                 # try/finally로 감싸는 이유: 로그인 쿠키가 생긴 뒤에도(위 while

@@ -32,6 +32,13 @@ def _open(browser, data):
     return page
 
 
+@pytest.mark.parametrize("title", ["Claude 사용량", "Codex 사용량", "사용량 위젯"])
+def test_service_title(browser, title):
+    page = _open(browser, {"language": "ko", "theme": "light", "title": title})
+    assert page.locator(".splash-name").inner_text() == title
+    page.close()
+
+
 def test_glass_splash_uses_opacity_as_background_strength(browser):
     page = _open(browser, {"language": "en", "theme": "dark", "glass": "round", "opacity": 70})
     classes = page.evaluate("document.documentElement.className")

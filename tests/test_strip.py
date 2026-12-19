@@ -5,6 +5,7 @@
 
 import json
 import sys
+from unittest.mock import Mock
 from datetime import datetime
 from types import SimpleNamespace
 
@@ -15,6 +16,7 @@ from usage_widget import main, webui
 from usage_widget.config import Config
 from usage_widget.fetcher import LimitInfo, UsageData
 from usage_widget.tray_icon import build_icon_image, build_logo_image
+from tests.test_focus_or_create import _FakeWindow
 
 
 @pytest.fixture(autouse=True)
@@ -103,6 +105,19 @@ def test_windows_tray_shows_logo_and_strip_gets_usage(monkeypatch, tray_state):
     assert "31" in icon.title and "93" in icon.title
 
 
+@pytest.mark.parametrize("service", ["claude", "codex"])
+def test_dev_mini_mode_uses_current_limits(monkeypatch, tray_state, service):
+    monkeypatch.setattr(main.runtime, "dev", True)
+    monkeypatch.setattr(main.runtime, "service", service)
+    icon = _FakeIcon()
+    main._update_icon(icon)
+    assert service.capitalize() in icon.title
+    assert tray_state[0]["service"] == service
+    assert (tray_state[0]["session"], tray_state[0]["week"]) == (31, 93)
+    assert tray_state[0]["session_resets_at"] == int(SESSION_RESET.timestamp() * 1000)
+    assert tray_state[0]["week_resets_at"] == int(WEEK_RESET.timestamp() * 1000)
+
+
 def test_strip_has_no_reset_time_before_session_starts(monkeypatch, tray_state):
     """세션을 아직 안 써서 리셋 시각이 없으면 None(띠는 남은 시간을 안 보임)."""
     monkeypatch.setattr(main, "_IS_WINDOWS", True)
@@ -189,6 +204,59 @@ def test_menu_toggle_goes_through_set_strip_visible(monkeypatch):
 
 
 # ---- webui.update_strip ----
+
+
+@pytest.mark.parametrize("mode", ["dev", "preview", "normal"])
+def test_popup_temporarily_hides_only_dev_strip(monkeypatch, strip_window, mode):
+    monkeypatch.setattr(webui, "_IS_WINDOWS", True)
+    monkeypatch.setattr(webui.runtime, "dev", mode == "dev")
+    monkeypatch.setattr(webui.runtime, "preview", mode == "preview")
+    monkeypatch.setattr(webui, "_sync_service_titles", Mock())
+    monkeypatch.setattr(webui, "_restore_strip_topmost", Mock())
+    monkeypatch.setattr(webui, "_bring_to_foreground", Mock())
+    user32 = Mock()
+    monkeypatch.setattr(webui, "ctypes", SimpleNamespace(windll=SimpleNamespace(user32=user32)))
+    strip_window.native = SimpleNamespace(Handle=SimpleNamespace(ToInt32=lambda: 4321))
+    strip_window.x, strip_window.y = 400, 230
+    popup = _FakeWindow()
+    webui._focus_or_create("usage", lambda: popup)
+    webui._focus_or_create("usage", lambda: pytest.fail("팝업 중복 생성"))
+    try:
+        state = {"state": "usage", "session": 27, "language": "ko"}
+        webui.update_strip(state, lambda: None, lambda: None)
+        webui._StripApi().fit_width(328)
+        if mode == "dev":
+            user32.ShowWindow.assert_called_once_with(4321, 0)
+            assert not strip_window.resizes and not strip_window.scripts
+        else:
+            user32.ShowWindow.assert_not_called()
+            assert strip_window.resizes
+    finally:
+        popup.events.closed.fire()
+    if mode == "dev":
+        user32.ShowWindow.assert_called_with(4321, 8)
+        assert len(user32.ShowWindow.call_args_list) == 2
+    assert Config.load().strip_visible
+    assert webui._strip_window() is strip_window
+    assert (strip_window.x, strip_window.y) == (400, 230)
+    assert json.dumps(state) in strip_window.scripts[-1]
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_popup_close_respects_latest_strip_preference(monkeypatch, enabled):
+    monkeypatch.setattr(webui, "_IS_WINDOWS", True)
+    monkeypatch.setattr(webui.runtime, "dev", True)
+    monkeypatch.setattr(webui, "_sync_service_titles", Mock())
+    monkeypatch.setattr(webui, "_singleton_windows", {})
+    create = Mock(return_value=_FakeWindow())
+    monkeypatch.setattr(webui, "_create_strip", create)
+    popup = _FakeWindow()
+    webui._focus_or_create("usage", lambda: popup)
+    _set_config(strip_visible=enabled)
+    webui.update_strip({"state": "login_pending", "language": "ko"}, lambda: None, lambda: None)
+    create.assert_not_called()
+    popup.events.closed.fire()
+    assert create.call_count == int(enabled)
 
 
 def test_update_strip_does_nothing_outside_windows(monkeypatch):
@@ -369,6 +437,21 @@ def test_hide_strip_destroys_window(monkeypatch, strip_window):
 
 
 # ---- 띠 위치 ----
+
+
+def test_window_titles_follow_service_and_language(monkeypatch):
+    windows = {key: SimpleNamespace(title="") for key in ("usage", "strip")}
+    for window in windows.values():
+        window.set_title = lambda text, w=window: setattr(w, "title", text)
+    monkeypatch.setattr(webui, "_singleton_windows", windows)
+    monkeypatch.setattr(main.runtime, "preview", True)
+    monkeypatch.setattr(webui, "_IS_WINDOWS", False)
+    for service, language, title in [
+        ("claude", "ko", "Claude 사용량"), ("codex", "ko", "Codex 사용량"),
+        ("codex", "en", "Codex Usage"), ("none", "ko", "사용량 위젯"),
+    ]:
+        webui.update_strip({"service": service, "language": language}, lambda: None, lambda: None)
+        assert all(window.title == title for window in windows.values())
 
 
 def test_strip_always_starts_above_tray(monkeypatch):

@@ -8,12 +8,13 @@ from pathlib import Path
 
 from platformdirs import user_data_dir
 
-APP_NAME = "ClaudeUsageWidget"
+from usage_widget import runtime
+
 APP_AUTHOR = "ClaudeUsageWidget"
 
 
 def data_dir() -> Path:
-    path = Path(user_data_dir(APP_NAME, APP_AUTHOR))
+    path = Path(user_data_dir(runtime.app_name(), APP_AUTHOR))
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -30,6 +31,9 @@ def session_state_path() -> Path:
 
 def usage_history_path() -> Path:
     """사용량 기록(소진 예측·하루별 사용량용) SQLite 파일의 경로."""
+    # 기존 Claude 기록은 이동하지 않고 Codex의 한도 변화만 별도로 쌓는다.
+    if runtime.multi_service() and runtime.service == "codex":
+        return data_dir() / "codex_usage_history.sqlite3"
     return data_dir() / "usage_history.sqlite3"
 
 

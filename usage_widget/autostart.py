@@ -10,7 +10,8 @@ HKEY_LOCAL_MACHINE이라는 "컴퓨터 전체 공용" 위치를 썼다면 관리
 import sys
 from pathlib import Path
 
-APP_NAME = "ClaudeUsageWidget"
+from usage_widget import runtime
+
 _RUN_KEY_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 _IS_WINDOWS = sys.platform == "win32"
@@ -23,7 +24,7 @@ def _command() -> str:
     if getattr(sys, "frozen", False):
         # PyInstaller로 빌드된 exe라면, sys.executable이 곧 이 프로그램
         # 자기 자신의 경로다.
-        return f'"{sys.executable}"'
+        return f'"{sys.executable}"' + (" --dev" if runtime.dev else "")
     # 소스 코드로 직접 실행 중인 경우 (개발용일 뿐, 정식으로 지원하는
     # 자동실행 방식은 아님). 이때 sys.executable은 콘솔 창이 같이 뜨는
     # python.exe라서, 그대로 쓰면 PC 켤 때마다 까만 콘솔 창이 잠깐 반짝
@@ -32,6 +33,10 @@ def _command() -> str:
     python_exe = Path(sys.executable)
     pythonw = python_exe.with_name("pythonw.exe")
     exe = pythonw if pythonw.exists() else python_exe
+    if runtime.dev:
+        # 시작프로그램의 작업 폴더와 무관하게 이 워크트리를 실행한다.
+        entry = Path(__file__).resolve().parents[1] / "run.py"
+        return f'"{exe}" "{entry}" --dev'
     return f'"{exe}" -m usage_widget.main'
 
 
@@ -40,7 +45,7 @@ def is_enabled() -> bool:
         return False
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY_PATH) as key:
-            winreg.QueryValueEx(key, APP_NAME)
+            winreg.QueryValueEx(key, runtime.app_name())
             return True
     except FileNotFoundError:
         return False
@@ -50,7 +55,7 @@ def enable() -> None:
     if not _IS_WINDOWS:
         return
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, _RUN_KEY_PATH) as key:
-        winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, _command())
+        winreg.SetValueEx(key, runtime.app_name(), 0, winreg.REG_SZ, _command())
 
 
 def refresh_registered_path() -> None:
@@ -66,7 +71,7 @@ def refresh_registered_path() -> None:
         return
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY_PATH) as key:
-            current, _ = winreg.QueryValueEx(key, APP_NAME)
+            current, _ = winreg.QueryValueEx(key, runtime.app_name())
     except OSError:
         return  # 자동 시작이 꺼져 있음
     if current != _command():
@@ -81,6 +86,6 @@ def disable() -> None:
         return
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY_PATH, 0, winreg.KEY_SET_VALUE) as key:
-            winreg.DeleteValue(key, APP_NAME)
+            winreg.DeleteValue(key, runtime.app_name())
     except FileNotFoundError:
         pass

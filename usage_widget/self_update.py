@@ -101,6 +101,7 @@ from pathlib import Path
 import httpx
 
 from usage_widget import __version__
+from usage_widget import runtime
 from usage_widget.paths import update_log_path
 from usage_widget.update_check import ssl_context
 
@@ -234,7 +235,7 @@ def is_frozen() -> bool:
 
 
 def can_self_update() -> bool:
-    return is_frozen() and sys.platform == "win32"
+    return not (runtime.dev or runtime.preview) and is_frozen() and sys.platform == "win32"
 
 
 def _current_exe_path() -> Path:
@@ -270,7 +271,7 @@ def cleanup_stale_update_files() -> bool:
     새 파일(X.new.exe)이 남아 있었으면 True를 돌려준다 -- 재시작 도우미의 move가
     실패해(예: 백신이 새 파일을 잡고 있음) 옛 exe가 그대로 다시 실행됐다는 뜻이다.
     예전엔 이걸 조용히 지워서, 사용자는 업데이트된 줄 알았다."""
-    if not is_frozen():
+    if runtime.dev or runtime.preview or not is_frozen():
         return False
     current = _current_exe_path()
     staged = _staged_path_for(current)

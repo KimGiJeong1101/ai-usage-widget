@@ -60,6 +60,7 @@ window.pywebview = {
     resize_by: () => {},
     close: () => { window.__closeCalls += 1; },
     switch_account: () => { window.__switchCalls += 1; },
+    connect_service: (service, change) => { window.__connection = [service, change]; },
     logout: () => { window.__logoutCalls += 1; },
     toggle_strip: async () => { window.__stripVisible = !window.__stripVisible; return window.__stripVisible; },
   },
@@ -342,6 +343,17 @@ def test_account_line_and_menu(open_page):
     assert page.locator("#acct-org").inner_text() == "조직: Example Org"
 
 
+@pytest.mark.parametrize("service", ["claude", "codex"])
+def test_account_service_is_not_a_user_name(open_page, service):
+    account = ACCOUNT if service == "claude" else {"email": ACCOUNT["email"]}
+    page = open_page({**_initial(NO_HISTORY), "service": service, "account": account, "preview": True})
+    page.click("#who")
+    assert page.locator("#acct-service").inner_text() == service.capitalize()
+    assert page.locator("#acct-email").inner_text() == ACCOUNT["email"]
+    assert page.locator("#acct-name").is_visible() == (service == "claude")
+    assert page.locator("#acct-org").is_visible() == (service == "claude")
+
+
 def test_click_outside_menu_closes_only_menu(open_page):
     page = open_page({**_initial(NO_HISTORY), "account": ACCOUNT})
     page.click("#who")
@@ -352,10 +364,27 @@ def test_click_outside_menu_closes_only_menu(open_page):
     assert page.evaluate("window.__closeCalls") == 0
 
 
+@pytest.mark.parametrize("service,target", [("claude", "codex"), ("codex", "claude")])
+@pytest.mark.parametrize("change", [True, False])
+def test_dev_service_and_account_are_separate(open_page, service, target, change):
+    page = open_page({**_initial(NO_HISTORY), "account": ACCOUNT, "dev": True, "service": service})
+    page.click("#who")
+    assert page.locator("#btn-service").inner_text() == target.capitalize() + "로 전환"
+    page.click("#btn-switch" if change else "#btn-service")
+    assert page.evaluate("window.__connection") == [service if change else target, change]
+    assert page.evaluate("[window.__logoutCalls,window.__closeCalls]") == [0, 1]
+
+
 def test_switch_account_from_menu(open_page):
     page = open_page({**_initial(NO_HISTORY), "account": ACCOUNT})
     page.click("#who")
+    assert not page.locator("#btn-service").is_visible()
     page.click("#btn-switch")
+    assert page.locator("#btn-login").is_visible()
+    assert page.evaluate("[window.__switchCalls, window.__logoutCalls]") == [0, 0]
+    page.evaluate(f"window.__pushUsage({json.dumps({'limits': LIMITS, 'history': NO_HISTORY})})")
+    assert page.locator("#scr-out").is_visible()
+    page.click("#btn-login")
     assert page.evaluate("[window.__switchCalls, window.__closeCalls]") == [1, 1]
 
 
@@ -364,10 +393,34 @@ def test_logout_from_menu_shows_login_screen(open_page):
     page.click("#who")
     page.click("#btn-logout")
     assert page.evaluate("window.__logoutCalls") == 1
+    page.evaluate(f"window.__pushUsage({json.dumps({'limits': LIMITS, 'history': NO_HISTORY})})")
     assert page.locator("#scr-out").is_visible()
-    assert page.locator("#out-title").inner_text() == "로그인이 필요해요"
+    assert page.locator("#out-title").inner_text() == "서비스를 선택하세요"
     assert page.locator("#btn-login").is_visible()
     assert page.evaluate("window.__closeCalls") == 0
+
+
+def test_dev_logout_returns_to_strip_or_remaining_service(open_page):
+    page = open_page({**_initial(NO_HISTORY), "account": ACCOUNT, "dev": True, "service": "claude"})
+    page.evaluate("""() => {
+      window.pywebview.api.logout = () => {
+        window.__pushUsage({...window.__initial, login_complete:true, service:'codex', account:{email:''}});
+        return 'codex';
+      };
+    }""")
+    page.click("#who")
+    page.click("#btn-logout")
+    assert page.locator("#who-text").inner_text() == "Codex"
+    assert page.locator("#acct-service").text_content() == "Codex"
+    assert page.locator("#acct-name").text_content() == ""
+    assert page.locator("#acct-email").text_content() == ""
+    assert not page.locator("#acct-menu").is_visible()
+    assert not page.locator("#scr-out").is_visible()
+    assert page.evaluate("window.__closeCalls") == 0
+    page.evaluate("() => { window.pywebview.api.logout = () => 'none'; }")
+    page.click("#who")
+    page.click("#btn-logout")
+    assert page.evaluate("window.__closeCalls") == 1
 
 
 def test_no_account_hides_email_line(open_page):
@@ -375,13 +428,60 @@ def test_no_account_hides_email_line(open_page):
     assert not page.locator("#who").is_visible()
 
 
+def test_dev_service_heading_keeps_dev_label(open_page):
+    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "dev": True}
+    page = open_page(initial, ready=_OUT_READY)
+    assert page.locator("#out-heading").inner_text() == "[개발용] 서비스 연결"
+
+
+def test_preview_enables_codex_without_dev(open_page):
+    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "preview": True}
+    page = open_page(initial, ready=_OUT_READY)
+    assert page.locator("#out-heading").inner_text() == "[검증용] 서비스 연결"
+    assert page.locator("#btn-codex").is_enabled()
+    assert not page.locator("#btn-codex .soon").is_visible()
+
+
 def test_logged_out_opens_login_screen(open_page):
     initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True}
     page = open_page(initial, ready=_OUT_READY)
-    assert page.locator("#out-title").inner_text() == "로그인이 필요해요"
+    assert page.locator("#out-title").inner_text() == "서비스를 선택하세요"
     assert page.locator("#out-foot-text").inner_text() == "로그아웃됨"
+    assert page.locator("#btn-login").inner_text() == "Claude로 로그인"
+    assert page.locator("#btn-codex").is_disabled()
+    assert "준비 중" in page.locator("#btn-codex").inner_text()
+    assert page.evaluate("window.__switchCalls") == 0
     page.click("#btn-login")
     assert page.evaluate("[window.__switchCalls, window.__closeCalls]") == [1, 1]
+
+
+def test_dev_codex_button_and_limits(open_page):
+    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "dev": True}
+    page = open_page(initial, ready=_OUT_READY)
+    assert page.locator("#btn-codex").is_enabled()
+    assert not page.locator("#btn-codex .soon").is_visible()
+    page.click("#btn-codex")
+    assert page.evaluate("window.__connection") == ["codex", False]
+    assert page.evaluate("window.__switchCalls") == 0
+    page.evaluate("data => window.__pushUsage(data)", {
+        "limits": LIMITS[:2], "login_complete": True, "service": "codex", "account": ACCOUNT, "history": NO_HISTORY,
+    })
+    assert page.locator("#head .v2-title").inner_text() == "[개발용] Codex 사용량"
+    assert page.locator("#chart").is_visible()
+    assert page.locator("#forecast").is_visible()
+    assert page.locator("#daily .bar.none").count() == 7
+    assert page.locator(".ring").count() == 2
+    page.evaluate("window.__pushUsage({service:'claude',limits:[]})")
+    assert page.locator(".ring").count() == 2
+
+
+def test_dev_popup_reopened_during_login_accepts_success(open_page):
+    initial = {**_initial(NO_HISTORY), "limits": [], "logged_out": True, "dev": True}
+    page = open_page(initial, ready=_OUT_READY)
+    update = {"limits": LIMITS, "history": NO_HISTORY, "login_complete": True, "account": ACCOUNT}
+    page.evaluate("data => window.__pushUsage(data)", update)
+    assert page.locator("#scr-usage").is_visible()
+    assert page.locator("#who").is_visible()
 
 
 def test_waiting_shows_connecting_then_usage_arrives(open_page):
@@ -389,6 +489,7 @@ def test_waiting_shows_connecting_then_usage_arrives(open_page):
     page = open_page(initial, ready=_OUT_READY)
     assert page.locator("#out-title").inner_text() == "연결하는 중이에요"
     assert not page.locator("#btn-login").is_visible()
+    assert not page.locator("#btn-codex").is_visible()
     page.evaluate(f"window.__pushUsage({json.dumps({'limits': LIMITS, 'history': NO_HISTORY})})")
     assert page.locator("#scr-usage").is_visible()
     assert page.locator(".ring").count() == 2

@@ -9,6 +9,7 @@ import time
 from dataclasses import asdict, dataclass, fields
 from typing import Callable
 
+from usage_widget import runtime
 from usage_widget.i18n import DEFAULT_LANGUAGE
 from usage_widget.paths import config_path
 from usage_widget.tray_icon import DEFAULT_STYLE as DEFAULT_TRAY_ICON_STYLE
@@ -45,6 +46,7 @@ class Config:
     reset_alert_enabled: bool = True
     # 작업표시줄 위에 늘 떠 있는 미니 모드 띠(세션·주간 사용량 작은 창)를 보일지. Windows만.
     strip_visible: bool = True
+    last_service: str = "claude"
 
     @classmethod
     def load(cls) -> "Config":
@@ -95,7 +97,10 @@ class Config:
         # 있는 개발 환경)가 같은 임시 파일에 동시에 쓰면서 내용이 섞일 수
         # 있다. 같은 프로세스 안의 스레드끼리는 _file_lock이 막아준다.
         path = config_path()
-        content = json.dumps(asdict(self), ensure_ascii=False, indent=2)
+        values = asdict(self)
+        if not runtime.multi_service():
+            values.pop("last_service")
+        content = json.dumps(values, ensure_ascii=False, indent=2)
         with _file_lock:
             fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
             try:

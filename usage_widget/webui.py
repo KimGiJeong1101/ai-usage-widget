@@ -31,7 +31,7 @@ from typing import Callable, Optional
 import webview
 from webview.window import FixPoint
 
-from usage_widget import autostart, i18n
+from usage_widget import autostart, i18n, runtime
 from usage_widget.config import DEFAULT_THEME, THEMES, Config
 from usage_widget.fetcher import AccountInfo, LimitInfo, UsageData
 from usage_widget.paths import usage_history_path
@@ -82,6 +82,8 @@ def shutdown_gui() -> None:
     "종료"를 눌러도 화면에 그대로 남아있는(주인 없이 붕 떠버린) 버그가
     실제로 보고된 적이 있다. 그래서 root 창을 없애기 전에, 열려 있는
     팝업들을 먼저 전부 닫아야 화면에서 진짜로 다 사라진다."""
+    global _shutting_down
+    _shutting_down = True
     with _singleton_dict_lock:
         windows = list(_singleton_windows.values())
     for window in windows:
@@ -671,7 +673,19 @@ def _box_resizer(box: list, size: list) -> Callable[[float, float], None]:
     return _resize
 
 
-def _box_vertical_resizer(box: list, size: list, grow_upward: bool) -> Callable[[float], None]:
+def _login_position(width: int, height: int) -> tuple:
+    strip = _strip_window() if _IS_WINDOWS else None
+    if strip is not None and strip.native is not None:
+        from System.Windows.Forms import Screen
+
+        area = Screen.FromControl(strip.native).WorkingArea
+        scale = ctypes.windll.user32.GetDpiForWindow(strip.native.Handle.ToInt32()) / 96 or 1
+        return (round((area.Left + area.Width / 2) / scale - width / 2),
+                round((area.Top + area.Height / 2) / scale - height / 2))
+    return _position_centered(width, height)
+
+
+def _box_vertical_resizer(box: list, size: list, grow_upward: bool, *, center=False) -> Callable[[float], None]:
     """사용량 팝업의 투명도 스트립 토글(usage.html 참고) 전용으로, 세로
     높이만 조절하는 함수다. _box_resizer의 드래그 손잡이용 리사이즈와는
     다르다: 모서리를 손으로 드래그해서 늘릴 때는 사용자가 드래그하는
@@ -697,6 +711,8 @@ def _box_vertical_resizer(box: list, size: list, grow_upward: bool) -> Callable[
         size[1] = max(_MIN_POPUP_SIZE[1], size[1] + dh)
         try:
             box[0].resize(int(size[0]), int(size[1]), fix_point=fix_point)
+            if center:
+                box[0].move(*_login_position(*size))
         except Exception:
             pass
 
@@ -774,6 +790,7 @@ def _usage_to_dict(usage: UsageData, lang: str, history: Optional[dict] = None) 
     예측·막대를 그대로 둔다(수동 새로고침의 반환값이 그런 경우다 -- 그 직전에
     main이 push_usage_update로 기록까지 담아 이미 보내 준다)."""
     data = {
+        "service": runtime.service,
         "limits": [
             {
                 "kind": limit.kind,
@@ -844,8 +861,8 @@ class _UsageApi:
         settings: Optional["_SettingsApi"] = None,
         account: Optional[AccountInfo] = None,
         logged_out: bool = False,
-        on_switch: Optional[Callable[[], None]] = None,
-        on_logout: Optional[Callable[[], None]] = None,
+        on_switch: Optional[Callable[..., None]] = None,
+        on_logout: Optional[Callable[[], Optional[UsageData]]] = None,
         screen: str = "usage",
         on_toggle_strip: Optional[Callable[[], bool]] = None,
     ):
@@ -877,6 +894,9 @@ class _UsageApi:
             "theme": self._theme,
             "refresh_failed": self._refresh_failed,
             "logged_out": self._logged_out,
+            "dev": runtime.dev,
+            "preview": runtime.preview,
+            "service": runtime.service,
             "screen": self._screen,
             # 계정 정보를 아직 못 가져왔으면 None -- 화면은 제목 아래 계정 줄을 숨긴다.
             "account": (
@@ -913,8 +933,17 @@ class _UsageApi:
         """계정 변경(로그아웃 상태에서는 로그인). 저장된 세션을 지우고 로그인
         창을 띄운다 -- 화면이 메뉴 맨 위에 어느 계정인지 먼저 보여 주고, 메뉴를
         연 뒤에 한 번 더 눌러야 불리므로 실수로 한 번 눌러 바로 로그아웃되지 않는다."""
-        if self._on_switch is not None:
+        if not runtime.multi_service() and self._on_switch is not None:
             self._on_switch()
+
+    def connect_service(self, service: str, change_account: bool = False) -> None:
+        if not runtime.multi_service() or self._on_switch is None:
+            return
+        if service not in ("claude", "codex") or type(change_account) is not bool:
+            return
+        if change_account and (self._logged_out or service != runtime.service):
+            return
+        self._on_switch(service, change_account)
 
     def toggle_strip(self) -> Optional[bool]:
         """머리줄의 "미니 모드" 버튼. 바뀐 뒤 띠가 보이는지를 돌려준다."""
@@ -922,10 +951,16 @@ class _UsageApi:
             return None
         return self._on_toggle_strip()
 
-    def logout(self) -> None:
-        self._logged_out = True
+    def logout(self) -> Optional[str]:
         if self._on_logout is not None:
-            self._on_logout()
+            usage = self._on_logout()
+            if runtime.multi_service() and usage is not None:
+                # 설정에서 언어를 바꿔도 로그아웃한 서비스 수치가 다시 나오지 않게 한다.
+                self._usage = usage
+        if runtime.multi_service():
+            self._logged_out = runtime.service == "none"
+            return runtime.service
+        self._logged_out = True
 
     def refresh(self) -> Optional[dict]:
         if self._refresh_fn is None:
@@ -976,6 +1011,7 @@ class _UsageApi:
 
 
 _singleton_windows: dict = {}
+_shutting_down = False
 # _singleton_windows 자체를 읽고 쓰는 걸 보호하는 락(아주 잠깐씩만 잠김)
 # -- 아래 있는 "종류별 락"과는 다른 역할이다. 종류별 락은 (시간이 좀 걸릴
 # 수도 있는) create() 호출 자체를 보호해서, 서로 관련 없는 팝업 종류끼리
@@ -1009,6 +1045,8 @@ def _focus_or_create(key: str, create: Callable[[], webview.Window], bring_exist
     lock = _lock_for(key)
     with lock:
         with _singleton_dict_lock:
+            if key == "strip" and runtime.dev and ("usage" in _singleton_windows or _shutting_down):
+                return
             existing = _singleton_windows.get(key)
         if existing is None:
             window = create()
@@ -1024,10 +1062,15 @@ def _focus_or_create(key: str, create: Callable[[], webview.Window], bring_exist
             def _unregister():
                 with lock:
                     with _singleton_dict_lock:
-                        if _singleton_windows.get(key) is window:
-                            del _singleton_windows[key]
+                        if _singleton_windows.get(key) is not window:
+                            return
+                        del _singleton_windows[key]
+                    if key == "usage" and runtime.dev and _IS_WINDOWS and not _shutting_down:
+                        _set_strip_covered(False)
 
             window.events.closed += _unregister
+            if key == "usage" and runtime.dev and _IS_WINDOWS:
+                _set_strip_covered(True)
     if existing is not None and bring_existing:
         try:
             existing.show()
@@ -1042,7 +1085,17 @@ def _focus_or_create(key: str, create: Callable[[], webview.Window], bring_exist
 _usage_popup_lang = i18n.DEFAULT_LANGUAGE
 
 
-def push_usage_update(usage: UsageData, history_error: Optional[str] = None) -> None:
+def close_usage_popup() -> None:
+    with _singleton_dict_lock:
+        window = _singleton_windows.get("usage")
+    if window is not None:
+        _safe_destroy(window)
+
+
+def push_usage_update(
+    usage: UsageData, history_error: Optional[str] = None, *,
+    login_complete: bool = False, account: Optional[AccountInfo] = None,
+) -> None:
     """main.py가 백그라운드에서 사용량을 새로 가져오는 데 성공할 때마다
     호출한다. 이미 열려있는 사용량 팝업이 있으면 그 자리에서 바로 반영해서,
     사용자가 직접 새로고침 버튼을 눌러야만 최신 값이 보이는 상황을 막는다."""
@@ -1051,7 +1104,14 @@ def push_usage_update(usage: UsageData, history_error: Optional[str] = None) -> 
     if window is None:
         return
     lang = _usage_popup_lang
-    data = json.dumps(_usage_to_dict(usage, lang, _history_to_dict(history_error)))
+    payload = _usage_to_dict(usage, lang, _history_to_dict(history_error))
+    if login_complete:
+        payload["login_complete"] = True
+        payload["account"] = (
+            {"email": account.email, "name": account.name, "organization": account.organization}
+            if account else None
+        )
+    data = json.dumps(payload)
     try:
         window.evaluate_js(f"window.__pushUsage && window.__pushUsage({data})")
     except Exception:
@@ -1100,6 +1160,26 @@ def _strip_window() -> Optional[webview.Window]:
         return _singleton_windows.get("strip")
 
 
+def _strip_covered() -> bool:
+    with _singleton_dict_lock:
+        return runtime.dev and "usage" in _singleton_windows
+
+
+def _set_strip_covered(covered: bool) -> None:
+    # 창을 파괴하면 끌어 놓은 위치가 사라진다. SW_SHOWNA(8)는 포커스도 뺏지 않는다.
+    with _lock_for("strip"):
+        window = _strip_window()
+        if window is not None and not getattr(window, "_uw_destroyed", False):
+            if not covered and not Config.load().strip_visible:
+                return
+            if window.native is None:
+                window.events.shown.wait(5)
+            if window.native is not None:
+                ctypes.windll.user32.ShowWindow(window.native.Handle.ToInt32(), 0 if covered else 8)
+    if not covered and _strip_on_click is not None:
+        _render_strip()
+
+
 class _StripApi:
     """띠 화면이 부르는 js_api. 창을 직접 들고 있지 않고 그때그때 찾는다
     (js_api가 창을 들고 있으면 안 되는 이유는 _UsageApi 설명 참고)."""
@@ -1124,6 +1204,12 @@ class _StripApi:
             threading.Thread(target=_strip_on_close, daemon=True).start()
 
     def fit_width(self, width: float) -> None:
+        # WinForms의 resize는 숨긴 창도 다시 보이게 한다. 주기적인 폭 조절과 숨김을 직렬화한다.
+        with _lock_for("strip"):
+            if not _strip_covered():
+                self._resize(width)
+
+    def _resize(self, width: float) -> None:
         window = _strip_window()
         if window is None:
             return
@@ -1176,6 +1262,20 @@ def _restore_strip_topmost(window: webview.Window) -> None:
         pass
 
 
+def _sync_service_titles(service: str, lang: str) -> None:
+    # 서비스 전환·언어 변경 때 이미 열려 있는 창은 다시 생성되지 않는다.
+    title = i18n.service_title(service, lang)
+    with _singleton_dict_lock:
+        windows = [_singleton_windows.get(key) for key in ("strip", "usage")]
+    for window in windows:
+        if window is not None and window.title != title:
+            try:
+                window.set_title(title)
+            except webview.errors.WebViewException:
+                # 제목 변경 직전에 닫힌 창은 다음에 열 때 새 제목을 받는다.
+                continue
+
+
 def _create_strip() -> webview.Window:
     # 끌어서 옮긴 자리는 띠가 떠 있는 동안만 쓰고 저장하지 않는다. 끄고 다시 켜거나 앱을
     # 다시 시작하면 늘 트레이 바로 위 기본 자리에 뜬다(2026-12-14 사용자 요청: 옮기는 건
@@ -1183,7 +1283,9 @@ def _create_strip() -> webview.Window:
     x, y, _grow_upward = _position_near_tray(_STRIP_START_WIDTH, _STRIP_HEIGHT)
     position = (x, y)
     window = _new_window(
-        "Claude Usage", "strip.html", _StripApi(), _STRIP_START_WIDTH, _STRIP_HEIGHT, position,
+        i18n.service_title(_strip_state.get("service", "none"), _strip_state.get("language", i18n.DEFAULT_LANGUAGE))
+        if runtime.multi_service() else "Claude Usage",
+        "strip.html", _StripApi(), _STRIP_START_WIDTH, _STRIP_HEIGHT, position,
         glass=_glass_mode(), focus=False, min_size=(_STRIP_MIN_WIDTH, _STRIP_HEIGHT),
     )
     _hide_from_taskbar(window)
@@ -1196,19 +1298,25 @@ def update_strip(state: dict, on_click: Callable[[], None], on_close: Callable[[
     "failed", "language"}. 띠를 꺼 뒀으면 상태만 기억해 둔다. on_click은 띠를
     눌렀을 때, on_close는 띠의 × 버튼을 눌렀을 때 불린다."""
     global _strip_state, _strip_on_click, _strip_on_close
+    if runtime.multi_service():
+        _sync_service_titles(state.get("service", "none"), state["language"])
     if not _IS_WINDOWS:
         return
     _strip_state = state
     _strip_on_click = on_click
     _strip_on_close = on_close
-    if not Config.load().strip_visible:
+    _render_strip()
+
+
+def _render_strip() -> None:
+    if _strip_covered() or not Config.load().strip_visible:
         return
     window = _strip_window()
     if window is None:
         # 새 창은 뜨면서 get_initial_data로 방금 넣은 상태를 가져간다.
         _focus_or_create("strip", _create_strip, bring_existing=False)
         return
-    data = json.dumps(state)
+    data = json.dumps(_strip_state)
     try:
         window.evaluate_js(f"window.__pushStrip && window.__pushStrip({data})")
     except Exception:
@@ -1235,8 +1343,8 @@ def show_usage_popup(
     *,
     logged_out: bool = False,
     account: Optional[AccountInfo] = None,
-    on_switch: Optional[Callable[[], None]] = None,
-    on_logout: Optional[Callable[[], None]] = None,
+    on_switch: Optional[Callable[..., None]] = None,
+    on_logout: Optional[Callable[[], Optional[UsageData]]] = None,
     on_saved: Optional[Callable[[], None]] = None,
     screen: str = "usage",
     on_toggle_strip: Optional[Callable[[], bool]] = None,
@@ -1283,13 +1391,18 @@ def show_usage_popup(
         # 낸다(usage.html). 창 전체 투명도(WS_EX_LAYERED)를 걸면 아크릴 흐림이
         # 꺼지기 때문이다(직접 시험해서 확인함).
         opacity_fn = (lambda percent: None) if glass else _box_opacity_setter(box)
-        x, y, grow_upward = _position_near_tray(width, height)
+        center = runtime.multi_service() and logged_out and screen == "usage"
+        if center:
+            x, y = _login_position(width, height)
+            grow_upward = False
+        else:
+            x, y, grow_upward = _position_near_tray(width, height)
         api = _UsageApi(
             usage,
             on_refresh,
             _box_closer(box),
             _box_resizer(box, size),
-            _box_vertical_resizer(box, size, grow_upward),
+            _box_vertical_resizer(box, size, grow_upward, center=center),
             opacity,
             opacity_fn,
             lang,
@@ -1305,7 +1418,9 @@ def show_usage_popup(
             screen=screen,
             on_toggle_strip=on_toggle_strip,
         )
-        window = _new_window(i18n.t("tray.tooltip_base", lang), "usage.html", api, width, height, (x, y), glass)
+        service = "none" if runtime.multi_service() and logged_out else runtime.service
+        title = i18n.service_title(service, lang)
+        window = _new_window(title, "usage.html", api, width, height, (x, y), glass)
         box.append(window)
         if not glass:
             _apply_initial_opacity(window, opacity)
@@ -1405,17 +1520,19 @@ class _SplashApi:
     이 창은 몇 초밖에 살지 않으므로, 다른 팝업들과 달리 도중에 Config를
     다시 확인할 필요가 없다."""
 
-    def __init__(self, lang: str, glass: Optional[str]):
+    def __init__(self, lang: str, glass: Optional[str], title: str):
         self._lang = lang
         self._glass = glass
+        self._title = title
 
     def get_language(self) -> dict:
         config = Config.load()
         # 유리 진하기는 사용량 팝업과 같은 투명도 설정을 따른다(splash.html).
-        return {"language": self._lang, "theme": config.theme, "glass": self._glass, "opacity": config.usage_popup_opacity}
+        return {"language": self._lang, "theme": config.theme, "glass": self._glass, "opacity": config.usage_popup_opacity,
+                "service": runtime.service, "title": self._title}
 
 
-def show_splash(lang: str) -> webview.Window:
+def show_splash(lang: str, service: str = "none") -> webview.Window:
     """시간이 걸릴 수 있는 로그인 확인과 첫 사용량 조회가 백그라운드 스레드에서
     끝나기도 전에, 시작하자마자 바로 보여준다 -- 이게 없으면 그 동안에는
     트레이 아이콘도 없고 화면에 뜬 창도 전혀 없어서, 앱이 조용히 실행에
@@ -1424,8 +1541,9 @@ def show_splash(lang: str) -> webview.Window:
     들고 있다가, 시작 과정이 끝나면 스스로 닫는다."""
     width, height = 260, 220
     glass = _glass_mode()
+    title = i18n.service_title(service, lang) if runtime.multi_service() else "Claude Usage Widget"
     window = _new_window(
-        "Claude Usage Widget", "splash.html", _SplashApi(lang, glass), width, height,
+        title, "splash.html", _SplashApi(lang, glass, title), width, height,
         _position_centered(width, height), glass,
     )
     return window

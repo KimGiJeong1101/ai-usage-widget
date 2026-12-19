@@ -14,15 +14,15 @@ import socket
 import sys
 from typing import Optional
 
+from usage_widget import runtime
+
 # 로컬(내 컴퓨터 안에서만 쓰는) 포트 번호 중 아무 의미 없이 하나 골라서
 # 고정해둔 것 -- 다른 프로그램이 우연히 이 포트를 쓸 가능성이 낮은,
 # 흔히 안 쓰는 대역에서 그냥 하나 정한 값이다.
 _LOCK_PORT = 48273
+_DEV_LOCK_PORT = 48274
+_PREVIEW_LOCK_PORT = 48275
 
-# "Local\" 접두사 = 지금 로그인한 사용자 세션 안에서만 보이는 이름이다.
-# 같은 PC의 다른 Windows 사용자는 각자 자기 위젯을 따로 실행할 수 있어야
-# 하므로 "Global\"을 쓰지 않는다.
-_MUTEX_NAME = "Local\\ClaudeUsageWidget-single-instance"
 _ERROR_ALREADY_EXISTS = 183
 
 # Windows의 소켓 오류는 errno 값이 WSA 계열 번호(10048)로 온다.
@@ -51,7 +51,8 @@ def _acquire_windows_mutex() -> Optional[bool]:
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = wintypes.HANDLE
     kernel32.CreateMutexW.argtypes = (ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR)
-    handle = kernel32.CreateMutexW(None, False, _MUTEX_NAME)
+    # 다른 Windows 사용자에게 영향을 주지 않도록 현재 로그인 세션에서만 잠근다.
+    handle = kernel32.CreateMutexW(None, False, f"Local\\{runtime.app_name()}-single-instance")
     if not handle:
         return None
     if ctypes.get_last_error() == _ERROR_ALREADY_EXISTS:
@@ -78,7 +79,8 @@ def _acquire_port() -> bool:
     global _lock_socket
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        sock.bind(("127.0.0.1", _LOCK_PORT))
+        port = _DEV_LOCK_PORT if runtime.dev else _LOCK_PORT
+        sock.bind(("127.0.0.1", _PREVIEW_LOCK_PORT if runtime.preview else port))
     except OSError as exc:
         sock.close()
         return exc.errno not in _ADDR_IN_USE_ERRNOS

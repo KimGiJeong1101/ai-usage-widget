@@ -124,12 +124,14 @@
   .acct-info { padding: 8px 10px; border-bottom: 1px solid var(--card-border); margin-bottom: 4px; display: flex; flex-direction: column; gap: 2px; }
   .acct-info div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .acct-name { font-size: 13px; font-weight: 600; }
+  #acct-service { font-size: 11px; font-weight: 650; color: var(--accent); }
   .acct-sub { font-size: 11px; color: var(--muted); }
   .acct-sub[hidden] { display: none; }
   .menu-item {
     display: block; width: 100%; text-align: left; border: 0; border-radius: 6px; background: transparent;
     padding: 7px 10px; font: inherit; font-size: 13px; color: var(--text); cursor: pointer;
   }
+  .menu-item[hidden] { display: none; }
   .menu-item:hover { background: var(--hover); }
   .menu-item.danger { color: var(--red); }
 
@@ -174,10 +176,24 @@
   .out-title { font-size: 15px; font-weight: 600; margin-top: 6px; }
   .out-text { font-size: 12px; color: var(--muted); line-height: 1.5; }
   .out-login {
+    width: 100%; max-width: 254px; min-height: 38px;
     margin-top: 6px; border: 0; border-radius: 8px; padding: 8px 22px; font: inherit; font-size: 13px; font-weight: 600;
     background: var(--accent); color: #fff; cursor: pointer;
   }
   .out-login[hidden] { display: none; }
+  #btn-codex:enabled { margin-top: 0; background: var(--text); color: var(--bg); }
+  .panel:not(.multi-service) .out-login:enabled:hover { background: var(--accent-hover); }
+  .multi-service .out-login:enabled:hover { opacity: .85; }
+  .multi-service .out-login:enabled:active { opacity: .72; }
+  .out-login:disabled:not([hidden]) {
+    margin-top: 0; color: var(--muted); background: var(--hover); border: 1px solid var(--card-border);
+    cursor: not-allowed; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px;
+  }
+  .soon { font-size: 11px; padding: 2px 6px; border-radius: 8px; background: var(--card-bg); }
+  .out-card.choosing svg { width: 54px; height: 54px; }
+  .out-card:not(.choosing) .profile { display: none; }
+  .out-card.choosing .ring-track { stroke: var(--accent); stroke-opacity: .15; fill: var(--accent); fill-opacity: .07; }
+  .profile { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; }
 </style>
 </head>
 <body>
@@ -186,7 +202,7 @@
   <section class="screen" id="scr-usage">
     <div class="v2-head" id="head">
       <div class="title-2 on-glass">
-        <div class="v2-title" data-i18n="usage.title">Claude 사용량</div>
+        <div class="v2-title" data-i18n="service.none.title"></div>
         <button class="who" id="who" hidden>
           <span id="who-text"></span>
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg>
@@ -217,10 +233,12 @@
            계정 변경·로그아웃이 된다(실수로 한 번 눌러 로그아웃되지 않게). -->
       <div class="acct-menu" id="acct-menu" hidden>
         <div class="acct-info">
+          <div id="acct-service" hidden></div>
           <div class="acct-name" id="acct-name"></div>
           <div class="acct-sub" id="acct-email"></div>
           <div class="acct-sub" id="acct-org"></div>
         </div>
+        <button class="menu-item" id="btn-service" hidden></button>
         <button class="menu-item" id="btn-switch" data-i18n="account.switch_button">계정 변경</button>
         <button class="menu-item danger" id="btn-logout" data-i18n="account.logout_button">로그아웃</button>
       </div>
@@ -334,7 +352,7 @@
   <!-- 화면 3: 로그인 안내(로그아웃 상태) 또는 연결 대기 -->
   <section class="screen" id="scr-out" hidden>
     <div class="v2-head">
-      <div class="v2-title on-glass" data-i18n="usage.title">Claude 사용량</div>
+      <div class="v2-title on-glass" data-i18n="out.service" id="out-heading"></div>
       <button class="v2-btn round js-pin" title="고정" data-i18n-title="usage.pin_tooltip">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <path class="pin-path" d="M6 2h4l-.5 4 2.5 2.5H4L6.5 6 6 2z"/>
@@ -351,10 +369,18 @@
       <div class="card out-card">
       <svg width="88" height="88" viewBox="0 0 104 104" aria-hidden="true">
         <circle class="ring-track" cx="52" cy="52" r="44" fill="none" stroke-width="9"/>
+        <g class="profile">
+          <circle cx="52" cy="41" r="11"/>
+          <path d="M31 73c0-18 42-18 42 0"/>
+        </g>
       </svg>
       <div class="out-title" id="out-title"></div>
       <div class="out-text" id="out-text"></div>
-      <button class="out-login" id="btn-login" hidden data-i18n="account.login_button">로그인</button>
+      <button class="out-login" id="btn-login" hidden><span data-i18n="service.claude.login">Claude로 로그인</span></button>
+      <button class="out-login" id="btn-codex" disabled hidden>
+        <span data-i18n="service.codex.login">Codex로 로그인</span>
+        <span class="soon" data-i18n="out.soon">준비 중</span>
+      </button>
       </div>
     </div>
     <div class="foot on-glass">
@@ -721,7 +747,7 @@
     try {
       const data = await window.pywebview.api.refresh();
       refreshing = false;
-      if (data) paint(data, false);
+      if (data && (!data.service || data.service === service)) paint(data, false);
       else window.__markRefreshFailed();
     } finally {
       refreshing = false;
@@ -777,6 +803,17 @@
   let screen = "usage";
   let hasUsage = false;
   let loggedOut = false;
+  let switching = false;
+  let connecting = false;
+  let service = "none";
+  let multiService = false;
+
+  function setService(next) {
+    service = next || (multiService ? "none" : "claude");
+    const title = document.querySelector("#head .v2-title span:last-child") || document.querySelector("#head .v2-title");
+    title.dataset.i18n = serviceTitleKey(service);
+    title.textContent = i18nText(lang, title.dataset.i18n);
+  }
   const activeScreenEl = () => document.getElementById(SCREENS[screen]);
 
   function showScreen(name) {
@@ -789,7 +826,7 @@
   }
   // 트레이 메뉴 "설정"을 눌렀는데 팝업이 이미 열려 있으면 Python(show_usage_popup)이 부른다.
   window.__showScreen = showScreen;
-  const homeScreen = () => (hasUsage && !loggedOut ? "usage" : "out");
+  const homeScreen = () => (hasUsage && !loggedOut && !switching ? "usage" : "out");
 
   document.querySelectorAll(".js-gear").forEach((b) => b.addEventListener("click", () => showScreen("settings")));
   document.getElementById("btn-back").addEventListener("click", () => showScreen(homeScreen()));
@@ -830,14 +867,26 @@
   function paintAccount() {
     const email = account && account.email;
     const name = account && account.name;
-    const primary = email || name;
+    const label = document.getElementById("acct-service");
+    label.textContent = multiService ? serviceNames[service] || "" : "";
+    label.hidden = !label.textContent;
+    const switchBtn = document.getElementById("btn-service");
+    switchBtn.hidden = !multiService || loggedOut || !serviceNames[service];
+    if (!switchBtn.hidden) {
+      const target = service === "claude" ? "codex" : "claude";
+      switchBtn.dataset.target = target;
+      switchBtn.textContent = i18nFormat(lang, "account.service", { service: serviceNames[target] });
+    }
+    const primary = email || name || (hasUsage && label.textContent);
     whoBtn.hidden = !primary || loggedOut;
     document.getElementById("who-text").textContent = primary || "";
     if (!primary) return;
-    document.getElementById("acct-name").textContent = name || email;
+    const nameEl = document.getElementById("acct-name");
+    nameEl.textContent = name || (multiService ? "" : email);
+    nameEl.hidden = !nameEl.textContent;
     const emailEl = document.getElementById("acct-email");
-    emailEl.textContent = name && email ? email : "";
-    emailEl.hidden = !(name && email);
+    emailEl.textContent = (multiService || name) && email ? email : "";
+    emailEl.hidden = !emailEl.textContent;
     const orgEl = document.getElementById("acct-org");
     orgEl.hidden = !account.organization;
     orgEl.textContent = account.organization ? i18nFormat(lang, "usage.account_org", { org: account.organization }) : "";
@@ -864,13 +913,42 @@
     },
     true,
   );
-  document.getElementById("btn-switch").addEventListener("click", () => {
-    window.pywebview.api.switch_account();
-    window.pywebview.api.close();
+  async function connectService(target, changeAccount = false) {
+    if (connecting) return;
+    connecting = true;
+    const api = window.pywebview.api;
+    try {
+      if (multiService) await api.connect_service(target, changeAccount);
+      else await api.switch_account();
+      api.close();
+    } finally {
+      connecting = false;
+    }
+  }
+  document.getElementById("btn-service").addEventListener("click", (event) => {
+    connectService(event.currentTarget.dataset.target);
   });
-  document.getElementById("btn-logout").addEventListener("click", () => {
-    window.pywebview.api.logout();
+  document.getElementById("btn-switch").addEventListener("click", () => {
+    if (multiService) return connectService(service, true);
+    // 실제로 서비스를 선택하기 전에는 기존 세션을 유지한다.
+    switching = true;
+    paintOut();
+    showScreen("out");
+  });
+  document.getElementById("btn-logout").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    let remaining;
+    try {
+      remaining = await window.pywebview.api.logout();
+    } finally {
+      button.disabled = false;
+    }
+    // 개발용은 남은 서비스의 사용량이 이미 전달됐거나 미니 위젯으로 돌아간다.
+    if (remaining === "none") return window.pywebview.api.close();
+    if (remaining) return closeAcctMenu();
     loggedOut = true;
+    hasUsage = false;
     account = null;
     paintAccount();
     paintOut();
@@ -879,15 +957,19 @@
 
   // ---- 로그인 안내 / 연결 대기 화면 ----
   function paintOut() {
-    document.getElementById("out-title").textContent = i18nText(lang, loggedOut ? "out.login_title" : "out.waiting_title");
-    document.getElementById("out-text").textContent = i18nText(lang, loggedOut ? "out.login_body" : "out.waiting_body");
-    document.getElementById("btn-login").hidden = !loggedOut;
+    const choosing = loggedOut || switching;
+    document.querySelector(".out-card").classList.toggle("choosing", choosing);
+    const title = document.querySelector("#out-heading [data-i18n]:last-child") || document.getElementById("out-heading");
+    title.dataset.i18n = choosing ? "out.service" : serviceTitleKey(service);
+    title.textContent = i18nText(lang, title.dataset.i18n);
+    document.getElementById("out-title").textContent = i18nText(lang, choosing ? "out.login_title" : "out.waiting_title");
+    document.getElementById("out-text").textContent = i18nText(lang, choosing ? "out.login_body" : "out.waiting_body");
+    document.getElementById("btn-login").hidden = !choosing;
+    document.getElementById("btn-codex").hidden = !choosing;
     document.getElementById("out-foot-text").textContent = loggedOut ? i18nText(lang, "account.logged_out_value") : "";
   }
-  document.getElementById("btn-login").addEventListener("click", () => {
-    window.pywebview.api.switch_account();
-    window.pywebview.api.close();
-  });
+  document.getElementById("btn-login").addEventListener("click", () => connectService("claude"));
+  document.getElementById("btn-codex").addEventListener("click", () => connectService("codex"));
 
   // ---- 설정 ----
   const intervalSelect = document.getElementById("interval-select");
@@ -971,7 +1053,7 @@
       // 언어를 바꿨으면 새 언어로 다시 만든 사용량 값(한도 이름 등)이 돌아온다.
       const data = await window.pywebview.api.save_settings(payload);
       showSaveResult(true);
-      if (data) paint(data, false);
+      if (data && (!data.service || data.service === service)) paint(data, false);
     } catch (e) {
       // 저장 실패(예: 레지스트리 권한 문제)해도 화면이 먹통이 되면 안 된다.
       showSaveResult(false);
@@ -1096,6 +1178,21 @@
       applyGlassOpacity(data.opacity, GLASS_LOW, GLASS_HIGH);
     }
     applyTheme(data.theme);
+    multiService = !!(data.dev || data.preview);
+    if (multiService) {
+      document.getElementById("panel").classList.add("multi-service");
+      document.getElementById("btn-codex").disabled = false;
+      document.querySelector("#btn-codex .soon").hidden = true;
+      document.querySelectorAll(".v2-title").forEach((title) => {
+        const label = document.createElement("span");
+        label.dataset.i18n = data.preview ? "common.preview" : "common.dev";
+        const text = document.createElement("span");
+        text.dataset.i18n = title.dataset.i18n;
+        delete title.dataset.i18n;
+        title.replaceChildren(label, " ", text);
+      });
+    }
+    setService(data.service);
     applyI18n(lang);
     loggedOut = !!data.logged_out;
     account = data.account || null;
@@ -1122,11 +1219,21 @@
   // 차오르게 하지 않고, 이전 값에서 새 값으로만 부드럽게 움직인다.
   // 로그인 안내·연결 대기 화면이었다면 사용량 화면으로 넘어간다.
   window.__pushUsage = (data) => {
+    // 로그인 중 다시 연 팝업은 새 로그인 성공 알림을 받은 경우만 잠금을 푼다.
+    if (data.login_complete) {
+      setService(data.service);
+      loggedOut = false;
+      hasUsage = true;
+      switching = false;
+      account = data.account;
+      paintAccount();
+    }
+    // 로그아웃 전에 시작한 갱신 결과로 선택 화면을 덮지 않는다.
+    if (loggedOut || (data.service && data.service !== service)) return;
     hasUsage = true;
-    loggedOut = false;
     paint(data, false);
     paintOut();
-    if (screen === "out") showScreen("usage");
+    if (screen === "out" && !switching) showScreen("usage");
   };
 </script>
 </body>

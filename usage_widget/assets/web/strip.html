@@ -35,6 +35,7 @@
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .k { color: var(--muted); font-size: 11px; font-weight: 650; }
   .v { font-size: 20px; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .service { width: 40px; flex: none; font-size: 11px; font-weight: 650; color: var(--accent); }
   .msg { color: var(--muted); font-size: 13px; font-weight: 500; }
   .gauge { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
   .gauge > i { display: block; height: 100%; border-radius: 3px; }
@@ -97,6 +98,9 @@
   function render() {
     const box = document.getElementById("strip");
     box.replaceChildren();
+    if (state.state !== "logged_out" && serviceNames[state.service]) {
+      box.append(el("span", "service", serviceNames[state.service]));
+    }
     if (state.state === "usage") {
       const item = (labelKey, p, resetsAt, leftTitleKey) => {
         const num = el("b", "v", `${p}%`);
@@ -125,7 +129,10 @@
         box.append(dot);
       }
     } else {
-      const key = state.state === "logged_out" ? "strip.logged_out" : "strip.connecting";
+      const key = state.state === "logged_out" ? "strip." + (state.action || "logged_out") : "strip." + state.state;
+      if (state.state === "login_pending" || state.state === "retry") {
+        document.getElementById("panel").title = i18nText(lang, key);
+      }
       box.append(el("span", "msg", i18nText(lang, key)));
     }
     // 창 폭을 내용에 맞춘다: 왼쪽 여백 16 + 내용 + 간격 4 + 닫기 22 + 오른쪽 여백 4 + 테두리 2.

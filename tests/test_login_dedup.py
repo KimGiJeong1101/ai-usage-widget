@@ -12,7 +12,7 @@
 import threading
 from pathlib import Path
 
-from usage_widget import auth
+from usage_widget import auth, runtime
 
 _launch_count_lock = threading.Lock()
 
@@ -88,6 +88,25 @@ def test_concurrent_logins_open_only_one_browser(tmp_path, monkeypatch):
         t.join()
 
     assert launch_counter[0] == 1, f"로그인 브라우저가 여러 번 떴다 (launch_count={launch_counter[0]})"
+
+
+def test_dev_saves_login_without_navigating_again(tmp_path, monkeypatch):
+    # 인증 직후 채팅 화면으로 전환 중이면 추가 이동 요청이 중단될 수 있다.
+    visits = []
+
+    def navigate(page, url):
+        if visits:
+            raise RuntimeError("navigation interrupted")
+        visits.append(url)
+
+    session = tmp_path / "session_state.json"
+    monkeypatch.setattr(runtime, "dev", True)
+    monkeypatch.setattr(auth, "sync_playwright", _make_fake_playwright([0]))
+    monkeypatch.setattr(auth, "session_state_path", lambda: session)
+    monkeypatch.setattr(_FakePage, "goto", navigate)
+    monkeypatch.setattr(_FakeContext, "cookies", lambda ctx: [{"name": "sessionKey"}])
+    assert auth.login_and_save_session()
+    assert session.is_file()
 
 
 def test_stale_session_file_still_triggers_relogin(tmp_path, monkeypatch):

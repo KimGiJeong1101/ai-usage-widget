@@ -127,14 +127,15 @@ def _parse_reset_at(iso_string: Optional[str]) -> Optional[datetime]:
     return datetime.fromisoformat(iso_string).astimezone().replace(tzinfo=None)
 
 
-def fetch_usage() -> UsageData:
-    if not session_state_path().exists():
+def fetch_usage(*, session_path=None) -> UsageData:
+    path = session_path or session_state_path()
+    if not path.exists():
         raise SessionExpiredError("no saved session")
 
     with browser_launch_lock, sync_playwright() as p:
         browser = p.chromium.launch(headless=True, channel="chrome")
         try:
-            context = browser.new_context(storage_state=str(session_state_path()))
+            context = browser.new_context(storage_state=str(path))
 
             orgs_response = context.request.get(API_BASE)
             _check_status(orgs_response, "organizations list")
