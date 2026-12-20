@@ -1112,7 +1112,7 @@ def run() -> None:
     initial_service = runtime.service
     if runtime.multi_service() and initial_service == "claude" and not has_saved_session():
         initial_service = "none"
-    splash = show_splash(lang, initial_service)
+    splash = show_splash(lang)
 
     def bootstrap():
         global _latest_usage, _logged_out, _last_error, _startup_waiting

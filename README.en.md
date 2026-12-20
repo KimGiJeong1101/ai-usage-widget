@@ -455,7 +455,8 @@ different crash found in real use. More detail below.
   screen at all. A small loading screen now covers that gap: the check/fetch
   moved to a background thread, pywebview's event loop starts immediately so the
   loading screen can actually render, and once everything's ready that screen
-  closes and the tray icon appears.
+  closes and the tray icon appears. The loading screen always shows
+  **AI Usage Widget**, regardless of the selected service.
 - Language (한국어/English/日本語/中文(简体)) is managed as two separate translation
   tables — one for whatever Python itself draws (tray text, notifications,
   `usage_widget/i18n.py`), one for whatever the popup HTML/JS draws

@@ -32,10 +32,21 @@ def _open(browser, data):
     return page
 
 
-@pytest.mark.parametrize("title", ["Claude 사용량", "Codex 사용량", "사용량 위젯"])
-def test_service_title(browser, title):
-    page = _open(browser, {"language": "ko", "theme": "light", "title": title})
-    assert page.locator(".splash-name").inner_text() == title
+@pytest.mark.parametrize("service", ["claude", "codex", "none"])
+def test_splash_always_shows_app_name(browser, monkeypatch, service):
+    from usage_widget import webui
+
+    monkeypatch.setattr(webui.runtime, "multi_service", lambda: True)
+    monkeypatch.setattr(webui.runtime, "service", service)
+    monkeypatch.setattr(webui.Config, "load", lambda: webui.Config())
+    monkeypatch.setattr(webui, "_glass_mode", lambda: None)
+    monkeypatch.setattr(webui, "_position_centered", lambda w, h: (0, 0))
+    monkeypatch.setattr(webui, "_new_window", lambda title, path, api, *args: (title, api))
+
+    title, api = webui.show_splash("ko")
+    page = _open(browser, api.get_language())
+    assert page.locator(".splash-name").inner_text() == "AI Usage Widget"
+    assert title == "AI Usage Widget"
     page.close()
 
 

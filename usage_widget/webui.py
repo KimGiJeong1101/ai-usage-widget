@@ -1539,7 +1539,7 @@ class _SplashApi:
                 "service": runtime.service, "title": self._title}
 
 
-def show_splash(lang: str, service: str = "none") -> webview.Window:
+def show_splash(lang: str) -> webview.Window:
     """시간이 걸릴 수 있는 로그인 확인과 첫 사용량 조회가 백그라운드 스레드에서
     끝나기도 전에, 시작하자마자 바로 보여준다 -- 이게 없으면 그 동안에는
     트레이 아이콘도 없고 화면에 뜬 창도 전혀 없어서, 앱이 조용히 실행에
@@ -1548,7 +1548,7 @@ def show_splash(lang: str, service: str = "none") -> webview.Window:
     들고 있다가, 시작 과정이 끝나면 스스로 닫는다."""
     width, height = 260, 220
     glass = _glass_mode()
-    title = i18n.service_title(service, lang) if runtime.multi_service() else "AI Usage Widget"
+    title = "AI Usage Widget"
     window = _new_window(
         title, "splash.html", _SplashApi(lang, glass, title), width, height,
         _position_centered(width, height), glass,
