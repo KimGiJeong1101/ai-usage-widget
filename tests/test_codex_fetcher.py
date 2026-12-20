@@ -68,6 +68,8 @@ def test_timeout_cancels_only_pending_login(monkeypatch):
 
 def test_release_cannot_open_dev_auth(monkeypatch):
     monkeypatch.setattr(runtime, "dev", False)
+    # Codex가 꺼진 정식 빌드(macOS)를 흉내 낸다. Windows 정식 경로는 test_runtime이 확인한다.
+    monkeypatch.setattr(runtime, "official_codex", False)
     with pytest.raises(codex_fetcher.CodexError):
         codex_fetcher.fetch(allow_login=True)
 
