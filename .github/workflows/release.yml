@@ -68,16 +68,13 @@ jobs:
           run.py
 
       - name: Zip the portable build
-        # ClaudeUsageWidget-win.zip is the stable name self_update.py and
-        # the README's "always latest" download links depend on -- it has
-        # to stay exactly that on every release. The versioned copy
-        # alongside it is just so a human looking at a downloaded file (or
-        # the Releases page) can tell which build it actually is.
-        # codex/LICENSE and codex/NOTICE ride along; self_update.py only
-        # takes the .exe out of the zip, so they don't affect updates.
+        # v0.6.0 이하의 자동 업데이트 주소도 같은 ZIP을 받도록 유지한다.
         run: |
-          Compress-Archive -Path dist/ClaudeUsageWidget.exe, codex -DestinationPath ClaudeUsageWidget-win.zip
-          Compress-Archive -Path dist/ClaudeUsageWidget.exe, codex -DestinationPath "ClaudeUsageWidget-$env:VERSION-win.zip"
+          New-Item -ItemType Directory -Path third-party-licenses/codex -Force | Out-Null
+          Copy-Item codex/LICENSE, codex/NOTICE -Destination third-party-licenses/codex
+          Compress-Archive -Path dist/ClaudeUsageWidget.exe, third-party-licenses -DestinationPath AIUsageWidget-win.zip
+          Copy-Item AIUsageWidget-win.zip "AIUsageWidget-$env:VERSION-win.zip"
+          Copy-Item AIUsageWidget-win.zip ClaudeUsageWidget-win.zip
 
       - name: Build MSI installer
         # Pinned to WiX v5 (pre-6): v6+ added an Open Source Maintenance Fee
@@ -87,17 +84,18 @@ jobs:
         run: |
           dotnet tool install --global wix --version 5.0.2
           wix extension add WixToolset.UI.wixext/5.0.2
-          wix build installer/ClaudeUsageWidget.wxs -d SourceExe=dist/ClaudeUsageWidget.exe -d ProductVersion=${{ env.VERSION }} -arch x64 -ext WixToolset.UI.wixext -o ClaudeUsageWidget.msi
-          Copy-Item ClaudeUsageWidget.msi "ClaudeUsageWidget-$env:VERSION.msi"
+          wix build installer/ClaudeUsageWidget.wxs -d SourceExe=dist/ClaudeUsageWidget.exe -d ProductVersion=${{ env.VERSION }} -arch x64 -ext WixToolset.UI.wixext -o AIUsageWidget.msi
+          Copy-Item AIUsageWidget.msi "AIUsageWidget-$env:VERSION.msi"
 
       - uses: actions/upload-artifact@v7
         with:
           name: windows-build
           path: |
+            AIUsageWidget-win.zip
             ClaudeUsageWidget-win.zip
-            ClaudeUsageWidget.msi
-            ClaudeUsageWidget-*-win.zip
-            ClaudeUsageWidget-*.msi
+            AIUsageWidget.msi
+            AIUsageWidget-*-win.zip
+            AIUsageWidget-*.msi
 
   build-macos:
     runs-on: macos-latest
@@ -142,9 +140,7 @@ jobs:
           run.py
 
       - name: Package as .dmg
-        # ClaudeUsageWidget-mac.dmg is the stable name self_update.py-style
-        # "always latest" links depend on; the versioned copy is just so a
-        # human can tell which build a downloaded file actually is.
+        # README는 고정 이름을 쓰고, 버전이 붙은 사본도 함께 배포한다.
         #
         # The image size is set explicitly instead of letting hdiutil guess it
         # from -srcfolder: v0.3.13 failed with "No space left on device" while
@@ -164,14 +160,14 @@ jobs:
             if hdiutil create -volname "ClaudeUsageWidget" \
                 -srcfolder dist/ClaudeUsageWidget.app \
                 -size "${DMG_MB}m" -fs HFS+ \
-                -ov -format UDZO ClaudeUsageWidget-mac.dmg; then
+                -ov -format UDZO AIUsageWidget-mac.dmg; then
               break
             fi
             if [ "$attempt" = 3 ]; then exit 1; fi
             echo "hdiutil failed (attempt $attempt), retrying..."
             sleep 5
           done
-          cp ClaudeUsageWidget-mac.dmg "ClaudeUsageWidget-$VERSION-mac.dmg"
+          cp AIUsageWidget-mac.dmg "AIUsageWidget-$VERSION-mac.dmg"
 
       - name: Zip the .app bundle (portable alternative to the .dmg)
         # ditto (not plain zip) is Apple's recommended way to archive a .app
@@ -179,17 +175,17 @@ jobs:
         # generic zip can mangle. Same stable-name-plus-versioned-copy
         # pattern as the other artifacts.
         run: |
-          ditto -c -k --sequesterRsrc --keepParent dist/ClaudeUsageWidget.app ClaudeUsageWidget-mac.zip
-          cp ClaudeUsageWidget-mac.zip "ClaudeUsageWidget-$VERSION-mac.zip"
+          ditto -c -k --sequesterRsrc --keepParent dist/ClaudeUsageWidget.app AIUsageWidget-mac.zip
+          cp AIUsageWidget-mac.zip "AIUsageWidget-$VERSION-mac.zip"
 
       - uses: actions/upload-artifact@v7
         with:
           name: macos-build
           path: |
-            ClaudeUsageWidget-mac.dmg
-            ClaudeUsageWidget-*-mac.dmg
-            ClaudeUsageWidget-mac.zip
-            ClaudeUsageWidget-*-mac.zip
+            AIUsageWidget-mac.dmg
+            AIUsageWidget-*-mac.dmg
+            AIUsageWidget-mac.zip
+            AIUsageWidget-*-mac.zip
 
   # 릴리즈를 둘로 나눈 이유: GitHub의 macOS 실행기는 차례가 오래 안 올 때가
   # 있다. 예전처럼 두 빌드를 모두 기다리면 macOS가 막힐 때 Windows 릴리즈까지
@@ -209,10 +205,11 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: |
+            AIUsageWidget-win.zip
             ClaudeUsageWidget-win.zip
-            ClaudeUsageWidget.msi
-            ClaudeUsageWidget-*-win.zip
-            ClaudeUsageWidget-*.msi
+            AIUsageWidget.msi
+            AIUsageWidget-*-win.zip
+            AIUsageWidget-*.msi
 
   release-macos:
     # release-windows도 기다리는 이유: macOS가 먼저 끝나면 두 작업이 동시에
@@ -229,7 +226,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            ClaudeUsageWidget-mac.dmg
-            ClaudeUsageWidget-mac.zip
-            ClaudeUsageWidget-*-mac.dmg
-            ClaudeUsageWidget-*-mac.zip
+            AIUsageWidget-mac.dmg
+            AIUsageWidget-mac.zip
+            AIUsageWidget-*-mac.dmg
+            AIUsageWidget-*-mac.zip

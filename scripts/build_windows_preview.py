@@ -75,14 +75,14 @@ def build(extension):
         "--add-binary", f"{SERVER};codex", "--add-data", f"{NOTICES / 'LICENSE'};codex",
         "--add-data", f"{NOTICES / 'NOTICE'};codex", ROOT / "run_preview.py",
     ], check=True)
-    with ZipFile(OUT / "ClaudeUsageWidget-win.zip", "w", ZIP_DEFLATED) as archive:
+    with ZipFile(OUT / "AIUsageWidget-win.zip", "w", ZIP_DEFLATED) as archive:
         archive.write(exe, exe.name)
         for name in ("LICENSE", "NOTICE"):
-            archive.write(NOTICES / name, f"codex/{name}")
+            archive.write(NOTICES / name, f"third-party-licenses/codex/{name}")
     subprocess.run([
         "wix", "build", preview_installer(), "-d", f"SourceExe={exe}",
         "-d", f"ProductVersion={__version__}", "-arch", "x64", "-ext", extension,
-        "-intermediateFolder", WORK / "wix", "-o", OUT / "ClaudeUsageWidget.msi",
+        "-intermediateFolder", WORK / "wix", "-o", OUT / "AIUsageWidget.msi",
     ], check=True)
 
 

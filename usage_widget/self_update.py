@@ -105,7 +105,7 @@ from usage_widget import runtime
 from usage_widget.paths import update_log_path
 from usage_widget.update_check import ssl_context
 
-_ZIP_URL = "https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-win.zip"
+_ZIP_URL = "https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/AIUsageWidget-win.zip"
 
 # 아래 두 문구는 사람이 읽으라고 쓴 한국어 메시지가 아니라, "어떤 종류의 에러인지"
 # 코드끼리 구분하기 위한 식별 문자열이다. main.py가 이 정확한 문자열을 보고

@@ -209,10 +209,10 @@ Python 설치 없이 바로 쓸 수 있는 빌드입니다. 아래 링크는 항
 
 | OS | 형식 | 다운로드 |
 | :---: | :---: | :---: |
-| 💻 Windows | 설치형 (.msi, 시작 메뉴·바탕화면 바로가기 생성) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget.msi)** |
-| 💻 Windows | 포터블 (.zip) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-win.zip)** |
-| 🍎 macOS (Apple Silicon) | 디스크 이미지 (.dmg) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.dmg)** |
-| 🍎 macOS (Apple Silicon) | 앱 번들 (.zip) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.zip)** |
+| 💻 Windows | 설치형 (.msi, 시작 메뉴·바탕화면 바로가기 생성) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/AIUsageWidget.msi)** |
+| 💻 Windows | 포터블 (.zip) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/AIUsageWidget-win.zip)** |
+| 🍎 macOS (Apple Silicon) | 디스크 이미지 (.dmg) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/AIUsageWidget-mac.dmg)** |
+| 🍎 macOS (Apple Silicon) | 앱 번들 (.zip) | **[다운로드](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/AIUsageWidget-mac.zip)** |
 
 </div>
 
@@ -430,11 +430,13 @@ flowchart TD
   바로 종료해버리면 그 exe의 부트로더가 "부모가 누구인지" 조회하는 시점에 이미 부모가
   사라져 있어서 짧은 대기 시간도 넣어야 했습니다. macOS는 `.app` 번들 구조상 같은
   방식이 안 통해서 아직 다운로드 페이지 안내로만 동작합니다.
-- 릴리즈에는 `ClaudeUsageWidget-win.zip`처럼 고정된 이름(자동 업데이트/README
-  다운로드 링크가 항상 최신을 가리키기 위해 절대 안 바뀌는 이름)과, 사람이 알아보기
-  쉽게 버전이 붙은 사본(`ClaudeUsageWidget-0.5.6-win.zip`)이 같이 올라갑니다. 후자는
+- 릴리즈에는 `AIUsageWidget-win.zip`처럼 고정된 이름(자동 업데이트/README
+  다운로드 링크가 항상 최신을 가리키게 하는 이름)과, 사람이 알아보기
+  쉽게 버전이 붙은 사본(`AIUsageWidget-0.6.1-win.zip`)이 같이 올라갑니다. 후자는
   [Releases 페이지](https://github.com/KimGiJeong1101/ai-usage-widget/releases)에서만
-  볼 수 있습니다.
+  볼 수 있습니다. v0.6.1에서 고정 이름이 `ClaudeUsageWidget-`에서 `AIUsageWidget-`으로
+  바뀌었고, v0.6.0 이하의 자동 업데이트를 위해 같은 파일을 `ClaudeUsageWidget-win.zip`으로도
+  계속 올립니다.
 - 실행하면 로그인 확인/첫 사용량 조회가 끝나기 전까지 트레이 아이콘 자체가 아직
   존재하지 않아 화면에 아무것도 안 뜨는 구간이 있었는데, 그 몇 초 동안 보여줄 작은
   로딩 화면을 추가했습니다. 이 확인/조회를 백그라운드 스레드로 옮기고 pywebview의
@@ -555,7 +557,7 @@ push하면 GitHub Actions가 Windows/macOS 빌드를 자동으로 만들어 릴�
 - UI 폰트로 [Pretendard](https://github.com/orioncactus/pretendard)(SIL OFL 1.1 라이선스, `usage_widget/assets/fonts/LICENSE` 참고)를 번들로 포함합니다.
   웹뷰 안에서 CSS `@font-face`로 직접 로드하는 방식이라 별도 OS 등록 없이 Windows/macOS/Linux 어디서나 동일하게 표시됩니다.
 - Windows 빌드에는 OpenAI [Codex App Server](https://github.com/openai/codex) rust-v0.178.0(Apache-2.0 라이선스)이 함께 들어 있습니다.
-  라이선스 문서는 다운로드 zip의 `codex/LICENSE`, `codex/NOTICE`에 있습니다.
+  라이선스 문서는 다운로드 zip의 `third-party-licenses/codex/LICENSE`, `third-party-licenses/codex/NOTICE`에 있습니다.
 
 <br>
 

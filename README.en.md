@@ -211,10 +211,10 @@ No Python install needed — these are ready-to-run builds. The links below alwa
 
 | OS | Format | Download |
 | :---: | :---: | :---: |
-| 💻 Windows | Installer (.msi, adds Start Menu / desktop shortcuts) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget.msi)** |
-| 💻 Windows | Portable (.zip) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-win.zip)** |
-| 🍎 macOS (Apple Silicon) | Disk image (.dmg) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.dmg)** |
-| 🍎 macOS (Apple Silicon) | App bundle (.zip) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/ClaudeUsageWidget-mac.zip)** |
+| 💻 Windows | Installer (.msi, adds Start Menu / desktop shortcuts) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/AIUsageWidget.msi)** |
+| 💻 Windows | Portable (.zip) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/AIUsageWidget-win.zip)** |
+| 🍎 macOS (Apple Silicon) | Disk image (.dmg) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/AIUsageWidget-mac.dmg)** |
+| 🍎 macOS (Apple Silicon) | App bundle (.zip) | **[Download](https://github.com/KimGiJeong1101/ai-usage-widget/releases/latest/download/AIUsageWidget-mac.zip)** |
 
 </div>
 
@@ -445,11 +445,14 @@ different crash found in real use. More detail below.
   too fast left the new exe's bootloader unable to query a parent that had
   already vanished. macOS can't use the same trick given its `.app` bundle
   structure, so it's still download-page-only there.
-- Releases ship both a fixed filename (`ClaudeUsageWidget-win.zip`, for example —
-  never renamed, since the auto-updater and README download links depend on it
-  always pointing at the latest release) and a versioned copy
-  (`ClaudeUsageWidget-0.5.6-win.zip`) for humans to tell builds apart. The latter
+- Releases ship both a fixed filename (`AIUsageWidget-win.zip`, for example —
+  the auto-updater and README download links use it to always point at the
+  latest release) and a versioned copy
+  (`AIUsageWidget-0.6.1-win.zip`) for humans to tell builds apart. The latter
   is only visible on the [Releases page](https://github.com/KimGiJeong1101/ai-usage-widget/releases).
+  In v0.6.1 the fixed names changed from `ClaudeUsageWidget-` to `AIUsageWidget-`;
+  the same ZIP is still uploaded as `ClaudeUsageWidget-win.zip` so v0.6.0 and
+  earlier can keep updating themselves.
 - There used to be a gap right after launch — before the login check and first
   usage fetch finished, the tray icon didn't exist yet, so nothing showed up on
   screen at all. A small loading screen now covers that gap: the check/fetch
@@ -582,7 +585,7 @@ Actions build both Windows and macOS automatically and attach them to a release.
   webview via CSS `@font-face`, so it renders identically on Windows/macOS/Linux
   with no separate OS-level installation.
 - The Windows build bundles OpenAI's [Codex App Server](https://github.com/openai/codex) rust-v0.178.0 (Apache-2.0).
-  Its license files are in the download zip as `codex/LICENSE` and `codex/NOTICE`.
+  Its license files are in the download zip as `third-party-licenses/codex/LICENSE` and `third-party-licenses/codex/NOTICE`.
 
 <br>
 

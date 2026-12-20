@@ -3,7 +3,7 @@
 AI 서비스(claude.ai, Codex)의 사용량 한도(5시간 세션, 주간)를 트레이 아이콘과 팝업으로 보여주는
 Windows·macOS 데스크톱 위젯. Codex는 Windows에서만 켜진다(`runtime.official_codex`). 정식 Windows exe에는
 release.yml이 받아 SHA-256을 확인한 Codex App Server가 들어간다. macOS는 아직 준비 중이다.
-예전 이름은 Claude Usage Widget이고, 데이터 폴더·exe·릴리즈 파일 이름의 `ClaudeUsageWidget`은
+예전 이름은 Claude Usage Widget이고, 데이터 폴더·exe·macOS 앱 이름의 `ClaudeUsageWidget`은
 기존 사용자 호환 때문에 그대로 둔다. 혼자 개발하는 공개 저장소다.
 사람용 개발 안내는 DEVELOPMENT.md, 사용자 안내는 README.md(영문 README.en.md)에 있다.
 
@@ -59,7 +59,7 @@ release.yml이 받아 SHA-256을 확인한 Codex App Server가 들어간다. mac
 ## 하지 말아야 할 것
 - 화면 문구를 추가하면 usage_widget/i18n.py와 assets/web/i18n.js 중 해당하는 쪽에 넣는다.
   둘은 따로 관리되는 번역표다.
-- 릴리즈 파일 이름 ClaudeUsageWidget-win.zip·-mac.dmg 등은 바꾸지 않는다.
-  self_update.py와 README의 "항상 최신" 링크가 그 이름을 쓴다.
+- 배포 파일 이름은 AIUsageWidget으로 시작한다. v0.6.0 이하의 자동 업데이트를 위해
+  AIUsageWidget-win.zip과 같은 파일을 ClaudeUsageWidget-win.zip으로도 계속 올린다.
 - WiX는 v5에 고정돼 있다(v6부터 유지보수 비용 약관 동의가 필요함). 올리지 않는다.
 - Chrome을 띄우는 코드는 fetcher.browser_launch_lock을 거친다. 동시에 두 개가 뜨면 타임아웃이 난다.
