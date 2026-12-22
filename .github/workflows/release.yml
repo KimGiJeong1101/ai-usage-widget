@@ -57,10 +57,15 @@ jobs:
             if ($actual -ne $expected[$path]) { throw "SHA-256 mismatch: $path ($actual)" }
           }
 
+      - name: Write exe file info
+        # exe 이름은 호환 때문에 그대로 두고, 알림·작업 관리자에는 파일 정보의 이름이 보이게 한다.
+        run: python scripts/write_version_info.py $env:VERSION version_info.txt
+
       - name: Build with PyInstaller
         run: >
           pyinstaller --onefile --windowed --name ClaudeUsageWidget
           --icon installer/icon/ClaudeUsageWidget.ico
+          --version-file version_info.txt
           --add-data "usage_widget/assets;usage_widget/assets"
           --add-binary "codex-server/codex-app-server-x86_64-pc-windows-msvc.exe;codex"
           --add-data "codex/LICENSE;codex"
