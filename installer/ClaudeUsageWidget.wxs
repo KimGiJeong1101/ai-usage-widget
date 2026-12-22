@@ -10,8 +10,8 @@
   project. Build (also see .github/workflows/release.yml):
     dotnet tool install (with the actual double-dash flag) global wix, version 5.0.2
     wix extension add WixToolset.UI.wixext/5.0.2
-    wix build installer/ClaudeUsageWidget.wxs, passing SourceExe=dist/ClaudeUsageWidget.exe
-    and ProductVersion=0.1.0, arch x64, extension WixToolset.UI.wixext, output ClaudeUsageWidget.msi
+    wix build installer/ClaudeUsageWidget.wxs, passing SourceExe=dist/AIUsageWidget.exe
+    and ProductVersion=0.1.0, arch x64, extension WixToolset.UI.wixext, output AIUsageWidget.msi
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
@@ -41,14 +41,16 @@
       <ComponentRef Id="DesktopShortcut" />
     </Feature>
 
-    <Component Id="MainExecutable" Directory="INSTALLFOLDER" Guid="a1e6c9f0-4b1a-4b2a-9b3a-1f2e3d4c5b6a">
+    <!-- v0.6.3에서 exe 이름이 ClaudeUsageWidget.exe에서 AIUsageWidget.exe로 바뀌어 GUID도 새로 정했다.
+         Windows Installer는 구성 요소의 대표 파일 이름이 바뀌면 GUID도 바꾸도록 정하고 있다. -->
+    <Component Id="MainExecutable" Directory="INSTALLFOLDER" Guid="3f0d6b52-8a41-4c7e-b1d9-6e2a9c4f7b13">
       <File Id="ClaudeUsageWidgetEXE" Source="$(SourceExe)" KeyPath="yes" />
     </Component>
 
     <Component Id="ApplicationShortcut" Directory="ProgramMenuSubfolder" Guid="b2f7d0a1-5c2b-4c3b-8c4b-2a3b4c5d6e7f">
       <Shortcut Id="ApplicationStartMenuShortcut"
                 Name="AI Usage Widget"
-                Target="[INSTALLFOLDER]ClaudeUsageWidget.exe"
+                Target="[INSTALLFOLDER]AIUsageWidget.exe"
                 WorkingDirectory="INSTALLFOLDER" />
       <RemoveFolder Id="CleanUpShortcut" Directory="ProgramMenuSubfolder" On="uninstall" />
       <RegistryValue Root="HKCU" Key="Software\ClaudeUsageWidget" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
@@ -61,7 +63,7 @@
     <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="d4b9f2c3-7e4d-4e5d-ae6d-4c5d6e7f8091">
       <Shortcut Id="ApplicationDesktopShortcut"
                 Name="AI Usage Widget"
-                Target="[INSTALLFOLDER]ClaudeUsageWidget.exe"
+                Target="[INSTALLFOLDER]AIUsageWidget.exe"
                 WorkingDirectory="INSTALLFOLDER" />
       <RegistryValue Root="HKCU" Key="Software\ClaudeUsageWidget" Name="DesktopShortcutInstalled" Type="integer" Value="1" KeyPath="yes" />
     </Component>

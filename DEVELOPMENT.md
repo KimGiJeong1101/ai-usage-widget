@@ -134,12 +134,12 @@ Codex는 기본 브라우저 탭만 닫으면 위젯이 취소를 바로 감지�
 2. 빌드 의존성과 WiX 5.0.2, 같은 버전의 UI 확장이 준비된 환경에서
    `python scripts/build_windows_preview.py`를 실행합니다. 다른 폴더에 있는 확장은
    `--extension` 뒤에 `WixToolset.UI.wixext.dll` 경로를 넘깁니다.
-3. `build/preview-win`의 ZIP을 빈 폴더에 풀고 `ClaudeUsageWidget.exe`를 실행합니다.
+3. `build/preview-win`의 ZIP을 빈 폴더에 풀고 `AIUsageWidget.exe`를 실행합니다.
    EXE 내부에 서버와 고지 파일이 포함됩니다. 검증용 MSI는 같은 폴더에 생성됩니다.
    실제 설치·제거는 별도의 Windows 환경에서 확인합니다.
 4. 검증본에서만 `--check-codex`를 붙이면 창 없이 내장 서버를 한 번 조회합니다.
    종료 코드 10은 인증 필요, 0은 두 한도 조회 성공, 20은 서버 또는 조회 오류입니다.
-   PowerShell에서는 `(Start-Process .\ClaudeUsageWidget.exe -ArgumentList '--check-codex' -Wait -PassThru).ExitCode`로 확인합니다.
+   PowerShell에서는 `(Start-Process .\AIUsageWidget.exe -ArgumentList '--check-codex' -Wait -PassThru).ExitCode`로 확인합니다.
 5. 기본 브라우저에서 직접 로그인하고 사용량 표시, 종료 후 재실행, 기록 유지,
    네트워크 실패 표시와 복구, Chrome 설치 환경에서 Claude 전환을 확인합니다.
    PATH를 제한한 실행만으로 프로그램이 설치되지 않은 새 PC 확인을 대신할 수 없습니다.

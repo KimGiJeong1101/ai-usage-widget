@@ -107,8 +107,12 @@ def test_manual_check_up_to_date(monkeypatch, manual_check_state):
 class _FakeZipResponse:
     def __init__(self):
         buffer = io.BytesIO()
+        # 실제 릴리즈 zip과 같은 구성이다. 기존 사용자의 ClaudeUsageWidget.exe도
+        # 이름이 다른 AIUsageWidget.exe의 내용을 받아 자기 자리에 쓴다.
         with zipfile.ZipFile(buffer, "w") as zf:
-            zf.writestr("ClaudeUsageWidget.exe", b"new exe")
+            zf.writestr("third-party-licenses/codex/LICENSE", b"license")
+            zf.writestr("third-party-licenses/codex/NOTICE", b"notice")
+            zf.writestr("AIUsageWidget.exe", b"new exe")
         self.content = buffer.getvalue()
 
     def raise_for_status(self):

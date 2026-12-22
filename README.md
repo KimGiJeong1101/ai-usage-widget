@@ -298,7 +298,7 @@ Codex를 고르면 기본 브라우저에서 ChatGPT 로그인이 열립니다. 
 
 ```mermaid
 flowchart TB
-    subgraph Proc["ClaudeUsageWidget.exe (하나의 파이썬 프로세스)"]
+    subgraph Proc["AIUsageWidget.exe (하나의 파이썬 프로세스)"]
         Splash["시작 로딩 화면\n(pywebview)"]
         Tray["트레이 아이콘\n(pystray)"]
         Strip["(Windows) 미니 모드\n(pywebview)"]
@@ -538,10 +538,10 @@ python -m usage_widget.main
 
 ```bash
 pip install -e ".[build]"
-pyinstaller --onefile --windowed --name ClaudeUsageWidget --icon installer/icon/ClaudeUsageWidget.ico --add-data "usage_widget/assets;usage_widget/assets" run.py
+pyinstaller --onefile --windowed --name AIUsageWidget --icon installer/icon/ClaudeUsageWidget.ico --add-data "usage_widget/assets;usage_widget/assets" run.py
 ```
 
-`--icon`을 빼면 실행 파일에 PyInstaller 기본 아이콘이 그대로 붙습니다. `dist/ClaudeUsageWidget.exe`가 생성됩니다. Playwright 드라이버가 통째로
+`--icon`을 빼면 실행 파일에 PyInstaller 기본 아이콘이 그대로 붙습니다. `dist/AIUsageWidget.exe`가 생성됩니다. Playwright 드라이버가 통째로
 포함되어 exe 용량이 큰 편입니다(수십 MB). macOS는 각자의 macOS 환경에서
 같은 명령으로 따로 빌드해야 합니다 (크로스 빌드 불가). `v*` 형태의 git 태그를
 push하면 GitHub Actions가 Windows/macOS 빌드를 자동으로 만들어 릴리즈에 올립니다.

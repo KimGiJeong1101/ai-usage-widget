@@ -66,7 +66,7 @@ def build(extension):
         raise RuntimeError("WiX 5가 필요합니다.")
     WORK.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
-    exe = OUT / "ClaudeUsageWidget.exe"
+    exe = OUT / "AIUsageWidget.exe"
     subprocess.run([
         sys.executable, "-m", "PyInstaller", "--onefile", "--windowed", "--log-level", "WARN",
         "--distpath", OUT, "--workpath", WORK, "--specpath", WORK, "--name", exe.stem,

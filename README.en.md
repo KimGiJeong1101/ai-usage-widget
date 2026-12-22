@@ -300,7 +300,7 @@ Each failure adds a line to the file below (the last 200 lines are kept). Please
 
 ```mermaid
 flowchart TB
-    subgraph Proc["ClaudeUsageWidget.exe (one Python process)"]
+    subgraph Proc["AIUsageWidget.exe (one Python process)"]
         Splash["Startup loading screen\n(pywebview)"]
         Tray["Tray icon\n(pystray)"]
         Strip["(Windows) mini mode\n(pywebview)"]
@@ -563,11 +563,11 @@ session is stored, tips for previewing the web UI, etc.), see
 
 ```bash
 pip install -e ".[build]"
-pyinstaller --onefile --windowed --name ClaudeUsageWidget --icon installer/icon/ClaudeUsageWidget.ico --add-data "usage_widget/assets;usage_widget/assets" run.py
+pyinstaller --onefile --windowed --name AIUsageWidget --icon installer/icon/ClaudeUsageWidget.ico --add-data "usage_widget/assets;usage_widget/assets" run.py
 ```
 
 Drop `--icon` and the executable keeps PyInstaller's default icon. This produces
-`dist/ClaudeUsageWidget.exe`. Bundling the whole Playwright driver makes the exe
+`dist/AIUsageWidget.exe`. Bundling the whole Playwright driver makes the exe
 fairly large (tens of MB). macOS has to be built on an actual macOS machine with
 the same command (no cross-building). Pushing a `v*`-style git tag makes GitHub
 Actions build both Windows and macOS automatically and attach them to a release.

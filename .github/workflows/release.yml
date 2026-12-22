@@ -62,8 +62,9 @@ jobs:
         run: python scripts/write_version_info.py $env:VERSION version_info.txt
 
       - name: Build with PyInstaller
+        # 자동 업데이트는 실행 중인 exe를 그 자리에서 바꾸므로, 기존 사용자는 예전 이름(ClaudeUsageWidget.exe)이 남는다.
         run: >
-          pyinstaller --onefile --windowed --name ClaudeUsageWidget
+          pyinstaller --onefile --windowed --name AIUsageWidget
           --icon installer/icon/ClaudeUsageWidget.ico
           --version-file version_info.txt
           --add-data "usage_widget/assets;usage_widget/assets"
@@ -77,7 +78,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path third-party-licenses/codex -Force | Out-Null
           Copy-Item codex/LICENSE, codex/NOTICE -Destination third-party-licenses/codex
-          Compress-Archive -Path dist/ClaudeUsageWidget.exe, third-party-licenses -DestinationPath AIUsageWidget-win.zip
+          Compress-Archive -Path dist/AIUsageWidget.exe, third-party-licenses -DestinationPath AIUsageWidget-win.zip
           Copy-Item AIUsageWidget-win.zip "AIUsageWidget-$env:VERSION-win.zip"
           Copy-Item AIUsageWidget-win.zip ClaudeUsageWidget-win.zip
 
@@ -89,7 +90,7 @@ jobs:
         run: |
           dotnet tool install --global wix --version 5.0.2
           wix extension add WixToolset.UI.wixext/5.0.2
-          wix build installer/ClaudeUsageWidget.wxs -d SourceExe=dist/ClaudeUsageWidget.exe -d ProductVersion=${{ env.VERSION }} -arch x64 -ext WixToolset.UI.wixext -o AIUsageWidget.msi
+          wix build installer/ClaudeUsageWidget.wxs -d SourceExe=dist/AIUsageWidget.exe -d ProductVersion=${{ env.VERSION }} -arch x64 -ext WixToolset.UI.wixext -o AIUsageWidget.msi
           Copy-Item AIUsageWidget.msi "AIUsageWidget-$env:VERSION.msi"
 
       - uses: actions/upload-artifact@v7
