@@ -41,3 +41,8 @@ def update_log_path() -> Path:
     """업데이트 확인·적용이 실패한 기록을 남기는 텍스트 파일의 경로.
     보안 프로그램이 있는 PC에서 왜 실패했는지 사용자가 열어 보거나 보내 줄 수 있게 한다."""
     return data_dir() / "update.log"
+
+
+def error_log_path() -> Path:
+    """사용량 갱신·시작이 실패한 기록을 남기는 텍스트 파일의 경로(error_log.py)."""
+    return data_dir() / "error.log"

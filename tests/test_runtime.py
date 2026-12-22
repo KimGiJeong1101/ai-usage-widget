@@ -18,7 +18,7 @@ def restore_mode(monkeypatch):
 
 def test_paths_do_not_share_data(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "user_data_dir", lambda name, author: tmp_path / author / name)
-    files = [paths.config_path, paths.session_state_path, paths.usage_history_path, paths.update_log_path]
+    files = [paths.config_path, paths.session_state_path, paths.usage_history_path, paths.update_log_path, paths.error_log_path]
     runtime.configure([])
     for path in files:
         assert path().parent == tmp_path / "ClaudeUsageWidget" / "ClaudeUsageWidget"

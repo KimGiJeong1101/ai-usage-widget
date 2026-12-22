@@ -32,7 +32,7 @@ from typing import Callable, Optional
 
 import pystray
 
-from usage_widget import __version__, autostart, codex_fetcher, i18n, runtime, single_instance
+from usage_widget import __version__, autostart, codex_fetcher, error_log, i18n, runtime, single_instance
 from usage_widget.auth import LOGIN_TIMEOUT_SECONDS, has_saved_session, login_and_save_session
 from usage_widget.config import DEFAULT_REFRESH_SECONDS, Config
 from usage_widget.fetcher import SessionExpiredError, UsageData, browser_launch_lock, fetch_account_info, fetch_usage
@@ -358,6 +358,7 @@ def _refresh_loop(icon: pystray.Icon) -> None:
                     try:
                         _latest_usage = _fetch_with_relogin(before_login=lambda: _notify_relogin_needed(icon))
                         _last_error = None
+                        error_log.log_recovered("refresh")
                         _record_history(_latest_usage)
                         push_usage_update(_latest_usage, _history_error)
                         _notify_limit_thresholds(icon, _latest_usage)
@@ -375,6 +376,7 @@ def _refresh_loop(icon: pystray.Icon) -> None:
                             close_usage_popup()
                     except Exception as exc:
                         _last_error = str(exc)
+                        error_log.log_failure("refresh", exc)
                         # 열려 있는 사용량 팝업 아래쪽에도 "갱신 실패"를 띄운다 --
                         # 안 그러면 팝업만 봐서는 예전 숫자인 줄 모른다.
                         push_refresh_failed()
@@ -413,6 +415,7 @@ def _manual_refresh(icon: pystray.Icon) -> Optional[UsageData]:
         try:
             _latest_usage = _fetch_with_relogin()
             _last_error = None
+            error_log.log_recovered("manual_refresh")
             _update_icon(icon)
             _record_history(_latest_usage)
             push_usage_update(_latest_usage, _history_error)
@@ -428,6 +431,7 @@ def _manual_refresh(icon: pystray.Icon) -> Optional[UsageData]:
             return None
         except Exception as exc:
             _last_error = str(exc)
+            error_log.log_failure("manual_refresh", exc)
             _update_icon(icon)
             return None
 
@@ -1063,6 +1067,7 @@ def _initial_fetch(splash, on_first_failure: Optional[Callable[[], None]] = None
             # 시도하면 로그인 창이 또 뜨므로 지금처럼 바로 넘긴다.
             raise
         except Exception as exc:
+            error_log.log_failure("startup", exc)
             if on_first_failure is not None:
                 on_first_failure()
                 on_first_failure = None
@@ -1148,6 +1153,7 @@ def run() -> None:
                 if not runtime.multi_service() or not early_tray:
                     raise
                 # 일시적인 통신 실패는 로그아웃하지 않고 다음 갱신 때 다시 시도한다.
+                error_log.log_failure("startup", exc)
                 _last_error = _connection_error_key(exc)
                 icon.notify(i18n.t(_last_error, lang), _tray_title(lang))
             else:
@@ -1165,6 +1171,7 @@ def run() -> None:
             # run_gui_loop()가 바로 끝나면서 프로세스 전체가 종료되기
             # 시작하는데, 이 bootstrap()은 데몬 스레드라서 그 순간 메시지
             # 박스를 채 띄우기도 전에 강제로 같이 죽어버릴 수 있다.
+            error_log.log_failure("startup", exc)
             _notify_startup_failed(exc)
             shutdown_gui()
             raise
