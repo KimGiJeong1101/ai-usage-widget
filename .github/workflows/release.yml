@@ -140,7 +140,7 @@ jobs:
 
       - name: Build with PyInstaller
         run: >
-          pyinstaller --onefile --windowed --name ClaudeUsageWidget
+          pyinstaller --onefile --windowed --name AIUsageWidget
           --icon installer/icon/ClaudeUsageWidget.icns
           --add-data "usage_widget/assets:usage_widget/assets"
           run.py
@@ -159,12 +159,12 @@ jobs:
         # is the one known to come out short. A couple of retries also cover
         # hdiutil's other known intermittent failure on CI ("Resource busy").
         run: |
-          APP_MB=$(du -sm dist/ClaudeUsageWidget.app | cut -f1)
+          APP_MB=$(du -sm dist/AIUsageWidget.app | cut -f1)
           DMG_MB=$((APP_MB + APP_MB / 5 + 20))
           echo "app: ${APP_MB} MB -> dmg volume: ${DMG_MB} MB"
           for attempt in 1 2 3; do
-            if hdiutil create -volname "ClaudeUsageWidget" \
-                -srcfolder dist/ClaudeUsageWidget.app \
+            if hdiutil create -volname "AIUsageWidget" \
+                -srcfolder dist/AIUsageWidget.app \
                 -size "${DMG_MB}m" -fs HFS+ \
                 -ov -format UDZO AIUsageWidget-mac.dmg; then
               break
@@ -181,7 +181,7 @@ jobs:
         # generic zip can mangle. Same stable-name-plus-versioned-copy
         # pattern as the other artifacts.
         run: |
-          ditto -c -k --sequesterRsrc --keepParent dist/ClaudeUsageWidget.app AIUsageWidget-mac.zip
+          ditto -c -k --sequesterRsrc --keepParent dist/AIUsageWidget.app AIUsageWidget-mac.zip
           cp AIUsageWidget-mac.zip "AIUsageWidget-$VERSION-mac.zip"
 
       - uses: actions/upload-artifact@v7

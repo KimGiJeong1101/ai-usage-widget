@@ -3,8 +3,8 @@
 AI 서비스(claude.ai, Codex)의 사용량 한도(5시간 세션, 주간)를 트레이 아이콘과 팝업으로 보여주는
 Windows·macOS 데스크톱 위젯. Codex는 Windows에서만 켜진다(`runtime.official_codex`). 정식 Windows exe에는
 release.yml이 받아 SHA-256을 확인한 Codex App Server가 들어간다. macOS는 아직 준비 중이다.
-예전 이름은 Claude Usage Widget이고, 데이터 폴더·macOS 앱 이름의 `ClaudeUsageWidget`은
-기존 사용자 호환 때문에 그대로 둔다. Windows exe는 v0.6.3부터 `AIUsageWidget.exe`지만,
+예전 이름은 Claude Usage Widget이고, 데이터 폴더 이름의 `ClaudeUsageWidget`은
+기존 사용자 호환 때문에 그대로 둔다. macOS 앱은 v0.6.4부터 `AIUsageWidget.app`이다. Windows exe는 v0.6.3부터 `AIUsageWidget.exe`지만,
 자동 업데이트는 실행 중인 exe를 그 자리에서 바꾸므로 기존 사용자는 `ClaudeUsageWidget.exe`가 남는다. 혼자 개발하는 공개 저장소다.
 사람용 개발 안내는 DEVELOPMENT.md, 사용자 안내는 README.md(영문 README.en.md)에 있다.
 
