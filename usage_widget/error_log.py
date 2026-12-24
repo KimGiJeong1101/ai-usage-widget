@@ -15,7 +15,9 @@ _LOG_MAX_LINES = 200
 # 자동 갱신과 수동 새로고침이 동시에 부를 수 있다(Claude만 쓰는 모드는 서비스 잠금이 없다).
 _lock = threading.Lock()
 # 갱신이 1분마다 같은 이유로 실패하면 줄이 금방 차므로, 내용이 바뀔 때만 남긴다.
-_last_detail = None
+# 조회(fetch)와 화면 전달(display)은 따로 센다 -- 섞이면 화면 전달만 실패했는데
+# 다음 조회 성공 때 "refresh: recovered"가 찍힌다.
+_last_detail: dict = {}
 
 
 def _append(text: str) -> None:
@@ -30,21 +32,18 @@ def _append(text: str) -> None:
         pass
 
 
-def log_failure(stage: str, exc: BaseException) -> None:
-    global _last_detail
+def log_failure(stage: str, exc: BaseException, channel: str = "fetch") -> None:
     detail = f"{type(exc).__name__}: {exc}"
     with _lock:
-        if detail == _last_detail:
+        if _last_detail.get(channel) == detail:
             return
-        _last_detail = detail
+        _last_detail[channel] = detail
         _append(f"{stage}: {detail}")
 
 
-def log_recovered(stage: str) -> None:
+def log_recovered(stage: str, channel: str = "fetch") -> None:
     """실패가 남아 있을 때만, 다시 성공했다는 한 줄을 남긴다(언제까지 실패했는지 알 수 있게)."""
-    global _last_detail
     with _lock:
-        if _last_detail is None:
+        if _last_detail.pop(channel, None) is None:
             return
-        _last_detail = None
         _append(f"{stage}: recovered")

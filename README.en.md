@@ -279,6 +279,7 @@ Each failure adds a line to the file below (the last 200 lines are kept). Please
 - macOS: `~/Library/Application Support/ClaudeUsageWidget/update.log`
 
 Failed usage refreshes are logged to `error.log` in the same folder (since v0.6.4, last 200 lines).
+Since v0.6.5 it also records when fetched usage couldn't be shown in the popup or mini mode.
 A failure that keeps repeating for the same reason is written once, and a `recovered` line is added when it works again.
 If your usage looks stuck, please attach this file too.
 

@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from usage_widget import __version__, runtime
+from usage_widget import __version__, error_log, runtime
 from usage_widget.fetcher import AccountInfo, LimitInfo, SessionExpiredError, UsageData
 from usage_widget.paths import data_dir
 
@@ -92,8 +92,9 @@ class _Server:
         try:
             for line in self.process.stdout:
                 self.messages.put(json.loads(line))
-        except (ValueError, OSError):
-            pass
+        except (ValueError, OSError) as exc:
+            # 기다리던 쪽은 codex.failed만 알게 되므로, 끊긴 이유(이상한 줄·연결 끊김)는 따로 남긴다.
+            error_log.log_failure("codex_read", exc)
         finally:
             self.messages.put(None)
 

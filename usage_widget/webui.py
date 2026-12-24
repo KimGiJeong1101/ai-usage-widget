@@ -32,7 +32,7 @@ from typing import Callable, Optional
 import webview
 from webview.window import FixPoint
 
-from usage_widget import __version__, autostart, i18n, runtime
+from usage_widget import __version__, autostart, error_log, i18n, runtime
 from usage_widget.config import DEFAULT_THEME, THEMES, Config
 from usage_widget.fetcher import AccountInfo, LimitInfo, UsageData
 from usage_widget.paths import usage_history_path
@@ -1121,8 +1121,10 @@ def push_usage_update(
     data = json.dumps(payload)
     try:
         window.evaluate_js(f"window.__pushUsage && window.__pushUsage({data})")
-    except Exception:
-        pass
+        error_log.log_recovered("display_popup", channel="display")
+    except Exception as exc:
+        # 조회는 성공했는데 화면만 예전 값에 멈추는 경우라, 원인을 찾을 수 있게 남긴다.
+        error_log.log_failure("display_popup", exc, channel="display")
 
 
 def push_refresh_failed() -> None:
@@ -1326,8 +1328,9 @@ def _render_strip() -> None:
     data = json.dumps(_strip_state)
     try:
         window.evaluate_js(f"window.__pushStrip && window.__pushStrip({data})")
-    except Exception:
-        pass
+        error_log.log_recovered("display_strip", channel="display")
+    except Exception as exc:
+        error_log.log_failure("display_strip", exc, channel="display")
     _restore_strip_topmost(window)
 
 

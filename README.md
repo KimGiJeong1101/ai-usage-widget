@@ -277,6 +277,7 @@ Codex를 고르면 기본 브라우저에서 ChatGPT 로그인이 열립니다. 
 - macOS: `~/Library/Application Support/ClaudeUsageWidget/update.log`
 
 사용량 갱신이 실패한 기록은 같은 폴더의 `error.log`에 남습니다(v0.6.4부터, 최근 200줄).
+받아 온 사용량을 팝업·미니 모드 화면에 반영하지 못한 경우도 함께 남습니다(v0.6.5부터).
 같은 이유로 계속 실패하면 처음 한 번만 적고, 다시 성공하면 `recovered` 줄을 남깁니다.
 사용량이 멈춰 보이면 이 파일도 같이 보내 주세요.
 
